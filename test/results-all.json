@@ -1,116 +1,28 @@
 {
   "metadata": {
-    "startedAt": "2026-06-23T07:26:37.833Z",
+    "startedAt": "2026-06-23T08:04:11.687Z",
     "prompt": "if we remove all r from strawberry what remains ?",
     "models": [
-      "minimaxai/minimax-m2.7",
-      "z-ai/glm-5.1",
-      "mistralai/mistral-large-3-675b-instruct-2512",
-      "qwen/qwen3-coder-480b-a35b-instruct",
-      "meta/llama-4-maverick-17b-128e-instruct",
-      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-      "moonshotai/kimi-k2.6",
-      "mistralai/mistral-medium-3.5-128b",
-      "stepfun-ai/step-3.7-flash",
-      "meta/llama-3.1-8b-instruct",
-      "qwen/qwen3.5-397b-a17b"
+      "minimaxai/minimax-m3",
+      "nvidia/nemotron-3-ultra-550b-a55b"
     ],
     "totalRunsPerModel": 1,
-    "endedAt": "2026-06-23T07:26:55.547Z",
-    "totalDurationSeconds": 18
+    "endedAt": "2026-06-23T08:05:13.584Z",
+    "totalDurationSeconds": 62
   },
   "summaries": {
-    "minimaxai/minimax-m2.7": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
+    "minimaxai/minimax-m3": {
+      "successCount": 1,
+      "failureCount": 0,
+      "totalLatencyMs": 35188,
+      "responses": {
+        "If you remove all the letters **R** from **\"strawberry\"**, you get:\n\n**\"stawbey\"**\n\n(You'd be left with: s - t - a - w - b - e - y)\n\nThe three R's in the word all get removed.": 1
+      },
       "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
+      "successRatePercent": 100,
+      "averageLatencyMs": 35188
     },
-    "z-ai/glm-5.1": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "mistralai/mistral-large-3-675b-instruct-2512": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "qwen/qwen3-coder-480b-a35b-instruct": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "meta/llama-4-maverick-17b-128e-instruct": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "moonshotai/kimi-k2.6": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "mistralai/mistral-medium-3.5-128b": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "stepfun-ai/step-3.7-flash": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "meta/llama-3.1-8b-instruct": {
-      "successCount": 0,
-      "failureCount": 1,
-      "totalLatencyMs": 0,
-      "responses": {},
-      "reasonings": {},
-      "successRatePercent": 0,
-      "averageLatencyMs": 0
-    },
-    "qwen/qwen3.5-397b-a17b": {
+    "nvidia/nemotron-3-ultra-550b-a55b": {
       "successCount": 0,
       "failureCount": 1,
       "totalLatencyMs": 0,
@@ -124,134 +36,26 @@
     {
       "requestIndex": 1,
       "runIndex": 1,
-      "model": "minimaxai/minimax-m2.7",
-      "success": false,
-      "status": 403,
-      "latencyMs": 689,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
+      "model": "minimaxai/minimax-m3",
+      "success": true,
+      "status": 200,
+      "latencyMs": 35188,
+      "error": null,
+      "response": "If you remove all the letters **R** from **\"strawberry\"**, you get:\n\n**\"stawbey\"**\n\n(You'd be left with: s - t - a - w - b - e - y)\n\nThe three R's in the word all get removed.",
       "reasoning": null,
-      "timestamp": "2026-06-23T07:26:38.556Z"
+      "timestamp": "2026-06-23T08:04:46.899Z"
     },
     {
       "requestIndex": 2,
       "runIndex": 1,
-      "model": "z-ai/glm-5.1",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
       "success": false,
-      "status": 403,
-      "latencyMs": 361,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
+      "status": 0,
+      "latencyMs": 60001,
+      "error": "The operation was aborted due to timeout",
       "response": null,
       "reasoning": null,
-      "timestamp": "2026-06-23T07:26:39.869Z"
-    },
-    {
-      "requestIndex": 3,
-      "runIndex": 1,
-      "model": "mistralai/mistral-large-3-675b-instruct-2512",
-      "success": false,
-      "status": 403,
-      "latencyMs": 216,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:41.327Z"
-    },
-    {
-      "requestIndex": 4,
-      "runIndex": 1,
-      "model": "qwen/qwen3-coder-480b-a35b-instruct",
-      "success": false,
-      "status": 410,
-      "latencyMs": 44,
-      "error": "{\"type\":\"about:blank\",\"title\":\"Gone\",\"status\":410,\"detail\":\"The model 'qwen/qwen3-coder-480b-a35b-instruct' has reached its end of life on 2026-06-11T00:00:00Z and is no longer available.\"}\n",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:42.758Z"
-    },
-    {
-      "requestIndex": 5,
-      "runIndex": 1,
-      "model": "meta/llama-4-maverick-17b-128e-instruct",
-      "success": false,
-      "status": 403,
-      "latencyMs": 202,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:44.522Z"
-    },
-    {
-      "requestIndex": 6,
-      "runIndex": 1,
-      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-      "success": false,
-      "status": 403,
-      "latencyMs": 223,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:46.146Z"
-    },
-    {
-      "requestIndex": 7,
-      "runIndex": 1,
-      "model": "moonshotai/kimi-k2.6",
-      "success": false,
-      "status": 403,
-      "latencyMs": 210,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:47.739Z"
-    },
-    {
-      "requestIndex": 8,
-      "runIndex": 1,
-      "model": "mistralai/mistral-medium-3.5-128b",
-      "success": false,
-      "status": 403,
-      "latencyMs": 224,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:49.356Z"
-    },
-    {
-      "requestIndex": 9,
-      "runIndex": 1,
-      "model": "stepfun-ai/step-3.7-flash",
-      "success": false,
-      "status": 403,
-      "latencyMs": 221,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:50.955Z"
-    },
-    {
-      "requestIndex": 10,
-      "runIndex": 1,
-      "model": "meta/llama-3.1-8b-instruct",
-      "success": false,
-      "status": 403,
-      "latencyMs": 217,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:52.553Z"
-    },
-    {
-      "requestIndex": 11,
-      "runIndex": 1,
-      "model": "qwen/qwen3.5-397b-a17b",
-      "success": false,
-      "status": 403,
-      "latencyMs": 199,
-      "error": "{\"status\":403,\"title\":\"Forbidden\",\"detail\":\"Authorization failed\"}",
-      "response": null,
-      "reasoning": null,
-      "timestamp": "2026-06-23T07:26:54.142Z"
+      "timestamp": "2026-06-23T08:05:13.341Z"
     }
   ]
 }

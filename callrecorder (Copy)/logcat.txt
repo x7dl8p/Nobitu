@@ -1,0 +1,102 @@
+--------- beginning of main
+07-20 20:27:01.487  2237  2485 D MobileStatusTracker(3): onSignalStrengthsChanged signalStrength=SignalStrength:{mCdma=CellSignalStrengthCdma: cdmaDbm=2147483647 cdmaEcio=2147483647 evdoDbm=2147483647 evdoEcio=2147483647 evdoSnr=2147483647 miuiLevel=0 mOptimizedLevel=0 level=0,mGsm=CellSignalStrengthGsm: rssi=2147483647 ber=2147483647 mTa=2147483647 miuiLevel=0 mLevel=0,mWcdma=CellSignalStrengthWcdma: ss=2147483647 ber=2147483647 rscp=2147483647 ecno=2147483647 miuiLevel=0 mOptimizedLevel=0 level=0,mTdscdma=CellSignalStrengthTdscdma: rssi=2147483647 ber=2147483647 rscp=2147483647 miuiLevel=0 mOptimizedLevel=0 level=0,mLte=CellSignalStrengthLte: rssi=-73 rsrp=-85 rsrq=-13 rssnr=1 cqiTableIndex=2147483647 cqi=0 ta=0 miuiLevel=5 mOptimizedLevel=0 level=4 parametersUseForLevel=0,mNr=CellSignalStrengthNr:{ csiRsrp = 2147483647 csiRsrq = 2147483647 csiCqiTableIndex = 2147483647 csiCqiReport = [] ssRsrp = 2147483647 ssRsrq = 2147483647 ssSinr = 2147483647 miuiLevel = 0 mOptimizedLevel = 0 level = 0 parametersUseForLevel = 0 timingAdvance = 2147483647 },primary=CellSignalStrengthLte,mNrAsPrimaryInNrNsa=false}
+07-20 20:27:01.491 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.495  2237  2485 D NetworkController.MobileSignalController(3): update5GConnectState: false
+07-20 20:27:01.495  2237  2485 D NetworkController.MobileSignalController(3): ss use aosp level not 0, 5
+07-20 20:27:01.504 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.524 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.541 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.559 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.575 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.591 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.599 19791 19794 E ocessService0:0: failed to create Unix domain socket: Operation not permitted
+07-20 20:27:01.603 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.625 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.638 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.658 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.673 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.690 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.700  1665  4430 V AS.AudioDeviceBroker: requestedCommunicationDevice: null mAudioModeOwner: AudioModeInfo: mMode=MODE_NORMAL, mPid=0, mUid=0
+07-20 20:27:01.701  1665  3922 V AS.AudioDeviceBroker: requestedCommunicationDevice: null mAudioModeOwner: AudioModeInfo: mMode=MODE_NORMAL, mPid=0, mUid=0
+07-20 20:27:01.706 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.720 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.737 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.756 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.775 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.791 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.804 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+--------- beginning of system
+07-20 20:27:01.809  1665  3922 D ActivityManager: getProcessesInErrorState callingUid=10196, CallingPid=10291
+07-20 20:27:01.823 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.840 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.854 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.868 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.887 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.889  1411  1500 D connsyslogger: SD_LOG_ROOT is /data/debuglogger/connsyslog/fw.
+07-20 20:27:01.889  1411  1500 D connsyslogger: systemReady:1
+07-20 20:27:01.905 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.922 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.941 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.956 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.979 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:01.994 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.008 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.019 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.038 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.057 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.075 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.086   870   901 I libPerfCtl: xgfGetFPS pid:14140 fps:59
+07-20 20:27:02.099 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.111 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.123 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.140 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.157 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.176 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.191 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.207 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.219 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.236 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.254   930   930 I BufferQueueProducer: [com.radolyn.ayugram/com.exteragram.messenger.MonetIconExtera#14852](this:0xb4000079bf32ea30,id:-1,api:0,p:-1,c:930) queueBuffer: fps=60.13 dur=1014.45 max=17.23 min=15.87
+07-20 20:27:02.255 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.272 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.290 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.293   848   936 I hwcomposer: [HWCDisplay] [Display_0 (type:1)] fps:60.137192,dur:1014.35,max:19.42,min:11.55  
+07-20 20:27:02.306 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.312  1665  3922 D ActivityManager: getProcessesInErrorState callingUid=10196, CallingPid=10291
+07-20 20:27:02.321 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.337 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.354 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.375 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.389 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.391 20152 20152 I WifiHAL : Get link layer stats
+07-20 20:27:02.391 20152 20152 I WifiHAL : GetLinkStatsCommand::create
+07-20 20:27:02.392 20152 20152 D android.hardware.wifi@1.0-service-lazy: WifiRequest::create vendor command to iface 38, vendor_id=0x1a11, subcmd=0x1200, res=0
+07-20 20:27:02.392 20152 20152 I android.hardware.wifi@1.0-service-lazy: WifiCommand::requestResponse err=-14
+07-20 20:27:02.392 20152 20152 I WifiHAL : wifi_get_link_stats: result=-1
+07-20 20:27:02.393  1665  1927 E WifiStaIfaceHidlImpl: getLinkLayerStatsV1_5 failed with status: {.code = ERROR_UNKNOWN, .description = unknown}
+07-20 20:27:02.400 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.410  1138  1138 I wificond: station_bandwidth: 
+07-20 20:27:02.421 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.438 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.456 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.467 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.494 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.506 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.519 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.536 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.557 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.573 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.590 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.601 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.620 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.639 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.651 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.672 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.672  1665  1943 I MdnsReplySender: Sending {MdnsReplyInfo: /192.168.1.3:5353 to /224.0.0.251:5353, answers: 2, additionalAnswers: 1, knownAnswers: 0, sendDelayMs 72}
+07-20 20:27:02.685 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.702 20570 20570 I adbd    : adbd service requested 'shell,v2,TERM=dumb:export ANDROID_LOG_TAGS=''; exec logcat '-d' '-t' '100''
+07-20 20:27:02.705 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.708  1665  3922 V AS.AudioDeviceBroker: requestedCommunicationDevice: null mAudioModeOwner: AudioModeInfo: mMode=MODE_NORMAL, mPid=0, mUid=0
+07-20 20:27:02.709  1665  3922 V AS.AudioDeviceBroker: requestedCommunicationDevice: null mAudioModeOwner: AudioModeInfo: mMode=MODE_NORMAL, mPid=0, mUid=0
+07-20 20:27:02.718 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)
+07-20 20:27:02.732 14140 11978 I gralloc4: @set_metadata: update dataspace from GM (0x00000000 -> 0x08010000)

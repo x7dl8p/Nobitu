@@ -1,0 +1,40 @@
+package com.github.callrecorder;
+
+import android.app.Application;
+import android.content.Context;
+import android.os.Build;
+import android.util.Log;
+
+import org.lsposed.hiddenapibypass.HiddenApiBypass;
+
+import com.github.callrecorder.util.ApplicationUtils;
+import rikka.sui.Sui;
+
+public class CallRecorderApplication extends Application {
+
+    private static boolean isSui;
+
+    public static boolean isSui() {
+        return isSui;
+    }
+
+    static {
+        isSui = Sui.init(BuildConfig.APPLICATION_ID);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        Log.d("CallRecorder", getClass().getSimpleName() + " onCreate | Process=" + ApplicationUtils.getProcessName());
+    }
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            HiddenApiBypass.addHiddenApiExemptions("L");
+        }
+        ApplicationUtils.setApplication(this);
+        Log.d("CallRecorder", getClass().getSimpleName() + " attachBaseContext | Process=" + ApplicationUtils.getProcessName());
+    }
+}
