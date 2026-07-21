@@ -11,10 +11,19 @@
     <application
         android:name=".CallRecorderApplication"
         android:allowBackup="false"
-        android:label="Call Recorder"
+        android:label="Nobitu"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault"
+        android:theme="@style/Theme.CallRecorder"
         tools:ignore="GoogleAppIndexingWarning">
+        
+        <activity android:name=".AgreementActivity"
+            android:exported="false" />
+            
+        <activity android:name=".PermissionsActivity"
+            android:exported="false" />
+
         <activity android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
@@ -29,6 +38,17 @@
                 <action android:name="android.intent.action.PHONE_STATE" />
             </intent-filter>
         </receiver>
+
+        <!-- FileProvider for Sharing Audios safely -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.github.callrecorder.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- This provider is required by Shizuku, remove this if your app only supports Sui -->
         <provider

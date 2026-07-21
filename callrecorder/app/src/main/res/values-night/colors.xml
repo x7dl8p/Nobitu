@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark: dark gray surfaces, soft light text -->
+    <color name="bg">#1C1C1C</color>
+    <color name="surface">#242424</color>
+    <color name="surface_container">#2C2C2C</color>
+    <color name="surface_container_low">#222222</color>
+    <color name="surface_container_high">#333333</color>
+    <color name="surface_variant">#3A3A3A</color>
+    <color name="on_bg">#EDEDED</color>
+    <color name="on_surface">#EDEDED</color>
+    <color name="on_surface_variant">#B0B0B0</color>
+    <color name="outline">#8E8E8E</color>
+    <color name="outline_variant">#454545</color>
+
+    <!-- Dark: pastel accents, pastel green default -->
+    <color name="accent_green">#8FCB9B</color>
+    <color name="accent_green_container">#2E4A36</color>
+    <color name="on_accent_green">#0F2416</color>
+    <color name="on_accent_green_container">#D8EDE0</color>
+
+    <color name="accent_blue">#9BB8E8</color>
+    <color name="accent_blue_container">#2E3F5C</color>
+    <color name="on_accent_blue">#102038</color>
+    <color name="on_accent_blue_container">#D7E4F5</color>
+
+    <color name="accent_teal">#8FCEC8</color>
+    <color name="accent_teal_container">#2A4543</color>
+    <color name="on_accent_teal">#0E2826</color>
+    <color name="on_accent_teal_container">#D5ECEA</color>
+
+    <color name="accent_slate">#B0B8C0</color>
+    <color name="accent_slate_container">#3A4046</color>
+    <color name="on_accent_slate">#1C2228</color>
+    <color name="on_accent_slate_container">#E0E4E8</color>
+
+    <color name="accent_rose">#E0B0BC</color>
+    <color name="accent_rose_container">#4A3038</color>
+    <color name="on_accent_rose">#2A141C</color>
+    <color name="on_accent_rose_container">#F0DDE2</color>
+
+    <color name="secondary">#B0B0B0</color>
+    <color name="on_secondary">#1C1C1C</color>
+    <color name="secondary_container">#3A3A3A</color>
+    <color name="on_secondary_container">#E6E6E4</color>
+
+    <color name="status_connected">#81C784</color>
+    <color name="status_disconnected">#EF9A9A</color>
+</resources>

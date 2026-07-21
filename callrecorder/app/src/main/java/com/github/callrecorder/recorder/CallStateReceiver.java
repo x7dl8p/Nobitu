@@ -25,6 +25,7 @@ public class CallStateReceiver extends BroadcastReceiver {
         void onCallStateChanged(String state, String number, String logMessage);
     }
 
+    private static boolean isOutgoingCall = false;
     private static CallStateListener stateListener = null;
 
     public static void setListener(CallStateListener listener) {
@@ -41,6 +42,7 @@ public class CallStateReceiver extends BroadcastReceiver {
             if (number != null && !number.isEmpty()) {
                 savedNumber = number;
             }
+            isOutgoingCall = true;
             Log.d(TAG, "Outgoing call detected: " + savedNumber);
             notifyListener("OUTGOING", savedNumber, "Outgoing call initiated: " + savedNumber);
             return;
@@ -57,13 +59,13 @@ public class CallStateReceiver extends BroadcastReceiver {
             Log.d(TAG, "Phone state changed: " + stateStr + " | incomingNumber: " + incomingNumber);
 
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(stateStr)) {
+                isOutgoingCall = false;
                 notifyListener("RINGING", savedNumber, "Phone ringing: " + savedNumber);
-                autoStartRecording(context);
             } else if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(stateStr)) {
-                notifyListener("OFFHOOK", savedNumber, "Call offhook (connected): " + savedNumber);
+                notifyListener("OFFHOOK", savedNumber, "Call connected: " + savedNumber);
                 autoStartRecording(context);
             } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(stateStr)) {
-                notifyListener("IDLE", savedNumber, "Call idle (ended)");
+                notifyListener("IDLE", savedNumber, "Call ended");
                 autoStopRecording(context);
             }
         }
@@ -78,12 +80,55 @@ public class CallStateReceiver extends BroadcastReceiver {
     private static synchronized void autoStartRecording(Context context) {
         if (isRecordingActive) return;
         try {
+            SharedPreferences prefs = context.getSharedPreferences("CallRecorderPrefs", Context.MODE_PRIVATE);
+            boolean recordingEnabled = prefs.getBoolean("recording_enabled", true);
+            if (!recordingEnabled) {
+                Log.d(TAG, "Recording disabled in settings. Skipping.");
+                return;
+            }
+
+            // Direction filtering
+            if (isOutgoingCall) {
+                if (!prefs.getBoolean("auto_outgoing", true)) {
+                    Log.d(TAG, "Auto-record outgoing calls disabled. Skipping.");
+                    return;
+                }
+            } else {
+                if (!prefs.getBoolean("auto_incoming", true)) {
+                    Log.d(TAG, "Auto-record incoming calls disabled. Skipping.");
+                    return;
+                }
+            }
+
+            java.util.Set<String> ignored = prefs.getStringSet("ignored_numbers", new java.util.HashSet<>());
+            if (savedNumber != null && !savedNumber.equals("Unknown")) {
+                String cleanSaved = savedNumber.replaceAll("[^0-9]", "");
+                for (String ign : ignored) {
+                    String cleanIgn = ign.replaceAll("[^0-9]", "");
+                    if (cleanSaved.equals(cleanIgn) || (cleanSaved.length() > 6 && cleanIgn.length() > 6 && 
+                            (cleanSaved.endsWith(cleanIgn) || cleanIgn.endsWith(cleanSaved)))) {
+                        Log.d(TAG, "Call number " + savedNumber + " is ignored. Skipping recording.");
+                        return;
+                    }
+                }
+            }
+
             if (Shizuku.pingBinder()) {
+                if (stateListener != null) {
+                    stateListener.onCallStateChanged("STARTING", savedNumber, "Auto-starting recording for: " + savedNumber);
+                }
                 Log.d(TAG, "Auto-starting recording via shell...");
                 String result = ShellManager.startRecording();
                 Log.d(TAG, "Start recording result: " + result);
                 if (result.contains("SUCCESS")) {
                     isRecordingActive = true;
+                    if (stateListener != null) {
+                        stateListener.onCallStateChanged("STARTED", savedNumber, "Call recording active.");
+                    }
+                } else {
+                    if (stateListener != null) {
+                        stateListener.onCallStateChanged("ERROR", savedNumber, "Failed to start: " + result);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -96,20 +141,39 @@ public class CallStateReceiver extends BroadcastReceiver {
         try {
             if (Shizuku.pingBinder()) {
                 Log.d(TAG, "Auto-stopping recording via shell...");
+                if (stateListener != null) {
+                    stateListener.onCallStateChanged("STOPPING", savedNumber, "Stopping and saving recording...");
+                }
                 
                 String name = ContactResolver.getContactName(context, savedNumber);
                 name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
                 String dateStr = new SimpleDateFormat("dd-MM-yyyy_HH-mm-ss", Locale.US).format(new Date());
-                String finalName = name + "_" + dateStr + ".wav";
                 
                 SharedPreferences prefs = context.getSharedPreferences("CallRecorderPrefs", Context.MODE_PRIVATE);
+                String template = prefs.getString("filename_template", "{date}_{direction}_{phone_number}");
+                String directionStr = isOutgoingCall ? "Outgoing" : "Incoming";
+
+                String finalName = template
+                        .replace("{name}", name)
+                        .replace("{date}", dateStr)
+                        .replace("{direction}", directionStr)
+                        .replace("{phone_number}", savedNumber);
+
+                finalName = finalName.replaceAll("[\\\\/:*?\"<>|]", "_") + ".wav";
                 String saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
 
                 String result = ShellManager.stopRecording(saveFolder, finalName);
                 Log.d(TAG, "Stop recording result: " + result);
                 
                 isRecordingActive = false;
-                savedNumber = "Unknown"; // reset
+                isOutgoingCall = false; // Reset direction state
+                savedNumber = "Unknown"; // Reset number
+                
+                String fullPath = saveFolder + "/" + finalName;
+
+                if (stateListener != null) {
+                    stateListener.onCallStateChanged("SAVED", fullPath, "Saved file: " + finalName);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to auto-stop recording", e);

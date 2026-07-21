@@ -47,10 +47,36 @@ public class ShellManager {
     }
 
     public static String stopRecording(String targetDir, String fileName) {
-        return runCommand("/data/local/tmp/run_recorder.sh stop " + targetDir + " " + fileName);
+        runCommand("mkdir -p " + targetDir);
+        return runCommand("/data/local/tmp/run_recorder.sh stop \"" + targetDir + "\" \"" + fileName + "\"");
     }
 
     public static String checkStatus() {
         return runCommand("/data/local/tmp/run_recorder.sh status");
+    }
+
+    public static java.util.List<String> listFiles(String targetDir) {
+        java.util.List<String> fileList = new java.util.ArrayList<>();
+        String cmd = "mkdir -p " + targetDir + " && for f in " + targetDir + "/*.wav; do [ -f \"$f\" ] && echo \"$f|$(stat -c %s \"$f\")|$(stat -c %Y \"$f\")\"; done";
+        String result = runCommand(cmd);
+        if (result != null && !result.trim().isEmpty() && !result.startsWith("ERROR") && !result.startsWith("Execution error")) {
+            String[] lines = result.split("\n");
+            for (String line : lines) {
+                if (line.contains("|")) {
+                    fileList.add(line.trim());
+                }
+            }
+        }
+        return fileList;
+    }
+
+    public static boolean copyFile(String src, String dst) {
+        String result = runCommand("cp \"" + src + "\" \"" + dst + "\"");
+        return result != null && !result.startsWith("ERROR") && !result.contains("No such file");
+    }
+
+    public static boolean deleteFile(String path) {
+        String result = runCommand("rm \"" + path + "\"");
+        return result != null && !result.startsWith("ERROR");
     }
 }

@@ -1,219 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:background="?attr/colorSurface"
+        app:elevation="0dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-        <!-- SHIZUKU STATUS -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Shizuku Status"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="#888888"
-            android:layout_marginBottom="4dp" />
-
-        <TextView
-            android:id="@android:id/text1"
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:background="#F0F0F0"
-            android:text="Waiting for Shizuku binder..."
-            android:fontFamily="monospace"
-            android:textSize="12sp" />
+            android:layout_height="?attr/actionBarSize"
+            app:title="Nobitu"
+            app:titleTextAppearance="@style/TextAppearance.Material3.TitleLarge"
+            app:titleTextColor="?attr/colorOnSurface" />
+    </com.google.android.material.appbar.AppBarLayout>
 
-        <TextView
-            android:id="@android:id/text2"
+    <FrameLayout
+        android:id="@+id/content_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@id/bottom_nav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/app_bar">
+
+        <include
+            android:id="@+id/panel_recordings"
+            layout="@layout/panel_recordings"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="4dp"
-            android:textSize="12sp"
-            android:textColor="#555555"
-            android:layout_marginTop="2dp" />
+            android:layout_height="match_parent" />
 
-        <!-- STEP 1: SHIZUKU PERMISSION -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="STEP 1 — Shizuku Permission"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginTop="16dp" />
-
-        <Button
-            android:id="@+id/btn_grant_shizuku"
+        <include
+            android:id="@+id/panel_status"
+            layout="@layout/panel_status"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Request Shizuku Permission"
-            android:textAllCaps="false" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
-        <Button
-            android:id="@+id/btn_bind_service"
+        <include
+            android:id="@+id/panel_ignore"
+            layout="@layout/panel_ignore"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Bind User Service (Elevated Process)"
-            android:textAllCaps="false" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
-        <Button
-            android:id="@+id/btn_force_rebind"
+        <include
+            android:id="@+id/panel_settings"
+            layout="@layout/panel_settings"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="⟳  Force Unbind + Rebind (if stuck)"
-            android:textAllCaps="false"
-            android:backgroundTint="#FF9800"
-            android:textColor="#FFFFFF" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
 
-        <TextView
-            android:id="@+id/text_service_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="Service: Not bound"
-            android:background="#FFF3E0"
-            android:textSize="12sp"
-            android:fontFamily="monospace" />
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_nav"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:elevation="0dp"
+        app:itemActiveIndicatorStyle="@style/Widget.CallRecorder.BottomNav.ActiveIndicator"
+        app:itemIconTint="@color/bottom_nav_color"
+        app:itemTextColor="@color/bottom_nav_color"
+        app:labelVisibilityMode="labeled"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:menu="@menu/bottom_nav_menu" />
 
-        <!-- STEP 2: APP PERMISSIONS -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="STEP 2 — App Permissions"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginTop="16dp" />
+    <View
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutlineVariant"
+        app:layout_constraintBottom_toTopOf="@id/bottom_nav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
-        <Button
-            android:id="@+id/btn_req_permissions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Request Phone State + Audio Permissions"
-            android:textAllCaps="false" />
-
-        <TextView
-            android:id="@+id/text_telephony_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="Call listener: Not initialized"
-            android:background="#F0F0F0"
-            android:textSize="12sp"
-            android:fontFamily="monospace" />
-
-        <!-- STEP 3: SAVE FOLDER -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="STEP 3 — Save Folder"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginTop="16dp" />
-
-        <Button
-            android:id="@+id/btn_pick_folder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Pick Recording Save Folder"
-            android:textAllCaps="false" />
-
-        <TextView
-            android:id="@+id/text_save_folder"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="Save folder: /sdcard/CallRecordings/ (default)"
-            android:background="#F0F0F0"
-            android:textSize="12sp"
-            android:fontFamily="monospace" />
-
-        <!-- STEP 4: RECORDING -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="STEP 4 — Recording Control"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:layout_marginTop="16dp" />
-
-        <Button
-            android:id="@+id/btn_start_recording"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="▶  Start Recording"
-            android:textAllCaps="false"
-            android:backgroundTint="#4CAF50"
-            android:textColor="#FFFFFF" />
-
-        <Button
-            android:id="@+id/btn_stop_recording"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="■  Stop &amp; Save Recording"
-            android:textAllCaps="false"
-            android:backgroundTint="#F44336"
-            android:textColor="#FFFFFF" />
-
-        <TextView
-            android:id="@+id/text_recording_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="Recording: Idle"
-            android:background="#E8F5E9"
-            android:textSize="12sp"
-            android:fontFamily="monospace" />        <!-- LOGS -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="16dp">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Service Logs"
-                android:textStyle="bold"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/btn_copy_logs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Copy"
-                android:textAllCaps="false"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp" />
-
-            <Button
-                android:id="@+id/btn_clear_logs"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Clear"
-                android:textAllCaps="false"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp" />
-
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/text3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:background="#212121"
-            android:textColor="#00FF00"
-            android:fontFamily="monospace"
-            android:textSize="11sp"
-            android:minLines="10"
-            android:text="Logs will appear here..." />
-
-    </LinearLayout>
-
-</ScrollView>
+</androidx.constraintlayout.widget.ConstraintLayout>

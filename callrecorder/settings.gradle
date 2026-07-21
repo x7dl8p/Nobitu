@@ -48,5 +48,5 @@ dependencyResolutionManagement {
 }
 
 include ':aidl', ':shared', ':api', ':provider', ':rish'
-include ':app', ':app-hidden-api-stub'
+include ':app', ':stub'
 include ':server-shared'
