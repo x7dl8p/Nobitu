@@ -26,7 +26,7 @@ public class CallRecorderApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        ThemeHelper.followSystemNightMode();
+        ThemeHelper.applyNightMode(ThemeHelper.isDarkMode(this));
         Log.d("CallRecorder", getClass().getSimpleName() + " onCreate | Process=" + ApplicationUtils.getProcessName());
     }
 

@@ -71,4 +71,185 @@
         <item name="colorPrimaryContainer">@color/accent_rose_container</item>
         <item name="colorOnPrimaryContainer">@color/on_accent_rose_container</item>
     </style>
+
+    <style name="Theme.CallRecorder.Hue000" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_000_accent</item>
+        <item name="colorOnPrimary">@color/hue_000_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_000_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_000_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue012" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_012_accent</item>
+        <item name="colorOnPrimary">@color/hue_012_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_012_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_012_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue024" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_024_accent</item>
+        <item name="colorOnPrimary">@color/hue_024_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_024_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_024_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue036" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_036_accent</item>
+        <item name="colorOnPrimary">@color/hue_036_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_036_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_036_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue048" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_048_accent</item>
+        <item name="colorOnPrimary">@color/hue_048_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_048_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_048_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue060" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_060_accent</item>
+        <item name="colorOnPrimary">@color/hue_060_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_060_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_060_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue072" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_072_accent</item>
+        <item name="colorOnPrimary">@color/hue_072_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_072_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_072_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue084" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_084_accent</item>
+        <item name="colorOnPrimary">@color/hue_084_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_084_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_084_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue096" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_096_accent</item>
+        <item name="colorOnPrimary">@color/hue_096_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_096_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_096_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue108" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_108_accent</item>
+        <item name="colorOnPrimary">@color/hue_108_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_108_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_108_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue120" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_120_accent</item>
+        <item name="colorOnPrimary">@color/hue_120_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_120_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_120_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue132" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_132_accent</item>
+        <item name="colorOnPrimary">@color/hue_132_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_132_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_132_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue144" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_144_accent</item>
+        <item name="colorOnPrimary">@color/hue_144_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_144_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_144_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue156" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_156_accent</item>
+        <item name="colorOnPrimary">@color/hue_156_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_156_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_156_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue168" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_168_accent</item>
+        <item name="colorOnPrimary">@color/hue_168_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_168_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_168_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue180" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_180_accent</item>
+        <item name="colorOnPrimary">@color/hue_180_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_180_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_180_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue192" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_192_accent</item>
+        <item name="colorOnPrimary">@color/hue_192_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_192_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_192_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue204" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_204_accent</item>
+        <item name="colorOnPrimary">@color/hue_204_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_204_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_204_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue216" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_216_accent</item>
+        <item name="colorOnPrimary">@color/hue_216_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_216_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_216_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue228" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_228_accent</item>
+        <item name="colorOnPrimary">@color/hue_228_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_228_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_228_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue240" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_240_accent</item>
+        <item name="colorOnPrimary">@color/hue_240_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_240_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_240_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue252" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_252_accent</item>
+        <item name="colorOnPrimary">@color/hue_252_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_252_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_252_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue264" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_264_accent</item>
+        <item name="colorOnPrimary">@color/hue_264_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_264_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_264_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue276" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_276_accent</item>
+        <item name="colorOnPrimary">@color/hue_276_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_276_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_276_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue288" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_288_accent</item>
+        <item name="colorOnPrimary">@color/hue_288_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_288_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_288_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue300" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_300_accent</item>
+        <item name="colorOnPrimary">@color/hue_300_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_300_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_300_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue312" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_312_accent</item>
+        <item name="colorOnPrimary">@color/hue_312_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_312_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_312_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue324" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_324_accent</item>
+        <item name="colorOnPrimary">@color/hue_324_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_324_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_324_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue336" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_336_accent</item>
+        <item name="colorOnPrimary">@color/hue_336_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_336_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_336_on_container</item>
+    </style>
+    <style name="Theme.CallRecorder.Hue348" parent="Theme.CallRecorder.Base">
+        <item name="colorPrimary">@color/hue_348_accent</item>
+        <item name="colorOnPrimary">@color/hue_348_on_accent</item>
+        <item name="colorPrimaryContainer">@color/hue_348_container</item>
+        <item name="colorOnPrimaryContainer">@color/hue_348_on_container</item>
+    </style>
 </resources>

@@ -19,13 +19,18 @@
     <style name="Widget.CallRecorder.BottomNavigationView" parent="Widget.Material3.BottomNavigationView">
         <item name="backgroundTint">?attr/colorSurface</item>
         <item name="itemIconTint">@color/bottom_nav_color</item>
-        <item name="itemTextColor">@color/bottom_nav_color</item>
+        <item name="itemTextColor">@color/bottom_nav_text_color</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.CallRecorder.BottomNav.ActiveIndicator</item>
         <item name="elevation">0dp</item>
         <item name="labelVisibilityMode">labeled</item>
     </style>
 
     <style name="Widget.CallRecorder.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">?attr/colorSecondaryContainer</item>
+        <item name="android:color">?attr/colorPrimary</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.CallRecorder.PlayButton" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
     </style>
 </resources>

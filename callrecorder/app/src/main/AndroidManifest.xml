@@ -6,6 +6,19 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Foreground service keeps the process alive for the duration of a call so the
+         recording can actually be stopped and saved when the call ends. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Browsing/playing already-saved recordings works without Shizuku. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="dev.rikka.shizuku.REQUEST_PERMISSION" />
 
     <application
@@ -24,6 +37,9 @@
         <activity android:name=".PermissionsActivity"
             android:exported="false" />
 
+        <activity android:name=".ThemeActivity"
+            android:exported="false" />
+
         <activity android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
@@ -32,10 +48,25 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".recorder.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <receiver android:name=".recorder.CallStateReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Re-arms the call listener after a reboot. -->
+        <receiver android:name=".recorder.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 

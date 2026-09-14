@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -18,6 +19,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -33,12 +35,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import rikka.shizuku.Shizuku;
+import com.github.callrecorder.contact.ContactResolver;
+import com.github.callrecorder.databinding.DialogAboutBinding;
 import com.github.callrecorder.databinding.MainActivityBinding;
 import com.github.callrecorder.recorder.CallStateReceiver;
+import com.github.callrecorder.recorder.RecordingNotificationManager;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
+import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.ui.ignorelist.IgnoreListAdapter;
 import com.github.callrecorder.shell.ShellManager;
 import com.github.callrecorder.util.ApplicationUtils;
@@ -58,12 +66,13 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private SharedPreferences prefs;
 
     private List<RecordingItem> recordingItems = new ArrayList<>();
+    private final java.util.concurrent.ExecutorService ioExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingAdapter adapter;
+    private String appliedThemeKey;
 
     private final List<String> ignoreList = new ArrayList<>();
     private IgnoreListAdapter ignoreAdapter;
-
-    // ─── Shizuku Listeners ────────────────────────────────────────────────────
 
     private final Shizuku.OnBinderReceivedListener BINDER_RECEIVED_LISTENER = () ->
             runOnUiThread(() -> {
@@ -88,8 +97,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                     updateServiceStatus();
                 }
             });
-
-    // ─── Activity Lifecycle ───────────────────────────────────────────────────
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,6 +124,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         setContentView(binding.getRoot());
 
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
+        appliedThemeKey = ThemeHelper.currentThemeKey(this);
 
         setupBottomNavigation();
         setupRecordingsPanel();
@@ -130,10 +138,54 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         CallStateReceiver.setListener(this);
 
+        ensureStoragePermission();
+
         uiLog("App started. Nobitu initialized.");
         updateServiceStatus();
-        loadRecordings();
         showTab(R.id.nav_recordings);
+        handlePlayIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handlePlayIntent(intent);
+    }
+
+    private void handlePlayIntent(Intent intent) {
+        if (intent == null) return;
+        String path = intent.getStringExtra(RecordingNotificationManager.EXTRA_PLAY_FILE_PATH);
+        if (path == null) return;
+        intent.removeExtra(RecordingNotificationManager.EXTRA_PLAY_FILE_PATH);
+
+        for (RecordingItem item : recordingItems) {
+            if (item.getFile().getAbsolutePath().equals(path)) {
+                showInAppPlayer(item);
+                return;
+            }
+        }
+        File file = new File(path);
+        PlayerBottomSheetDialog dialog = PlayerBottomSheetDialog.newInstance(path, file.getName(), "");
+        dialog.show(getSupportFragmentManager(), "NotificationPlayerBottomSheet");
+    }
+
+    private void ensureStoragePermission() {
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? android.Manifest.permission.READ_MEDIA_AUDIO
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+        if (checkSelfPermission(permission) != PERMISSION_GRANTED) {
+            requestPermissions(new String[]{permission}, REQUEST_CODE_PERMISSIONS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CODE_PERMISSIONS) {
+            loadRecordings();
+        }
     }
 
     private void setupBottomNavigation() {
@@ -168,7 +220,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         adapter = new RecordingAdapter(recordingItems, new RecordingAdapter.OnItemClickListener() {
             @Override
             public void onItemClick(RecordingItem item, int position) {
-                openRecordingFile(item);
+                showInAppPlayer(item);
             }
 
             @Override
@@ -184,6 +236,11 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelRecordings.recyclerRecordings.setAdapter(adapter);
     }
 
+    private void showInAppPlayer(RecordingItem item) {
+        PlayerBottomSheetDialog dialog = PlayerBottomSheetDialog.newInstance(item, recordingItems);
+        dialog.show(getSupportFragmentManager(), "PlayerBottomSheet");
+    }
+
     private void setupStatusPanel() {
         binding.panelStatus.btnCopyLogs.setOnClickListener(v -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -196,11 +253,40 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             clearLogs();
             binding.panelStatus.textLogs.setText("Logs cleared.");
         });
+        binding.panelStatus.rowStatusFolder.setOnClickListener(v -> openSaveFolderInFileManager());
         refreshStatusPanel();
+    }
+
+    private void openSaveFolderInFileManager() {
+        String treeUriString = prefs.getString("save_folder_uri", null);
+        if (treeUriString != null) {
+            try {
+                Uri treeUri = Uri.parse(treeUriString);
+                Uri docUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri, android.provider.DocumentsContract.getTreeDocumentId(treeUri));
+                Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                viewIntent.setDataAndType(docUri, "vnd.android.document/directory");
+                viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(viewIntent);
+                return;
+            } catch (Exception ignored) {}
+        }
+        try {
+            Intent fallback = new Intent(Intent.ACTION_VIEW);
+            fallback.setDataAndType(Uri.parse("content://com.android.externalstorage.documents/root/primary"), "vnd.android.document/root");
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(fallback);
+        } catch (Exception e) {
+            Toast.makeText(this, "Save folder: " + saveFolder, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void refreshStatusPanel() {
         if (binding == null) return;
+
+        String deviceName = Build.MANUFACTURER.toUpperCase(Locale.US) + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
+        binding.panelStatus.textDeviceInfo.setText(deviceName);
+
         binding.panelStatus.textLogs.setText(getActivityLog());
         binding.panelStatus.textStatusFolder.setText(saveFolder);
         boolean enabled = prefs.getBoolean("recording_enabled", true);
@@ -280,6 +366,20 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
+    private static final int NAV_HEIGHT_LABELLED_DP = 80;
+    private static final int NAV_HEIGHT_UNLABELLED_DP = Math.round(NAV_HEIGHT_LABELLED_DP * 0.70f);
+
+    private void applyNavLabelVisibility(boolean showLabels) {
+        binding.bottomNav.setLabelVisibilityMode(showLabels
+                ? com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
+                : com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED);
+
+        int heightDp = showLabels ? NAV_HEIGHT_LABELLED_DP : NAV_HEIGHT_UNLABELLED_DP;
+        ViewGroup.LayoutParams params = binding.bottomNav.getLayoutParams();
+        params.height = Math.round(heightDp * getResources().getDisplayMetrics().density);
+        binding.bottomNav.setLayoutParams(params);
+    }
+
     private void setupSettingsPanel() {
         boolean isEnabled = prefs.getBoolean("recording_enabled", true);
         binding.panelSettings.switchEnableRecording.setChecked(isEnabled);
@@ -304,6 +404,14 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.switchVibrate.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean("vibrate", isChecked).apply());
 
+        boolean showNavLabels = prefs.getBoolean("show_nav_labels", true);
+        binding.panelSettings.switchNavLabels.setChecked(showNavLabels);
+        applyNavLabelVisibility(showNavLabels);
+        binding.panelSettings.switchNavLabels.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            prefs.edit().putBoolean("show_nav_labels", isChecked).apply();
+            applyNavLabelVisibility(isChecked);
+        });
+
         binding.panelSettings.switchAutoIncoming.setChecked(prefs.getBoolean("auto_incoming", true));
         binding.panelSettings.switchAutoIncoming.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean("auto_incoming", isChecked).apply());
@@ -312,37 +420,37 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.switchAutoOutgoing.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean("auto_outgoing", isChecked).apply());
 
-        binding.panelSettings.textThemeColor.setText(ThemeHelper.labelForAccent(ThemeHelper.getAccent(this)));
-        binding.panelSettings.btnThemeColor.setOnClickListener(v -> showAccentPicker());
+        binding.panelSettings.textThemeColor.setText(ThemeHelper.describeTheme(this));
+        binding.panelSettings.btnThemeColor.setOnClickListener(v ->
+                startActivity(new Intent(this, ThemeActivity.class)));
         binding.panelSettings.btnAbout.setOnClickListener(v -> showAboutDialog());
     }
 
-    private void showAccentPicker() {
-        String current = ThemeHelper.getAccent(this);
-        int checked = ThemeHelper.indexOfAccent(current);
+    private static final String DEVELOPER_URL = "https://github.com/x7dl8p";
+
+    private void showAboutDialog() {
+        DialogAboutBinding aboutBinding = DialogAboutBinding.inflate(getLayoutInflater());
+        aboutBinding.aboutTextVersion.setText(
+                "Nobitu Call Recorder\nVersion " + BuildConfig.VERSION_NAME
+                        + "\n\nLocal call recording powered by Shizuku."
+                        + "\nRecordings stay on your device.");
+        aboutBinding.aboutRowDeveloper.setOnClickListener(v -> openUrl(DEVELOPER_URL));
+
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Accent color")
-                .setSingleChoiceItems(ThemeHelper.ACCENT_LABELS, checked, (dialog, which) -> {
-                    String selected = ThemeHelper.ACCENT_KEYS[which];
-                    if (!selected.equals(current)) {
-                        ThemeHelper.saveAccent(this, selected);
-                        dialog.dismiss();
-                        recreate();
-                    } else {
-                        dialog.dismiss();
-                    }
-                })
-                .setNegativeButton("Cancel", null)
+                .setTitle("About Nobitu")
+                .setView(aboutBinding.getRoot())
+                .setPositiveButton("OK", null)
                 .show();
     }
 
-    private void showAboutDialog() {
-        String version = BuildConfig.VERSION_NAME;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("About Nobitu")
-                .setMessage("Nobitu Call Recorder\nVersion " + version + "\n\nLocal call recording powered by Shizuku.\nRecordings stay on your device.\n\nFollows your system light/dark theme.")
-                .setPositiveButton("OK", null)
-                .show();
+    private void openUrl(String url) {
+        try {
+            Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(browserIntent);
+        } catch (Exception e) {
+            Toast.makeText(this, "No browser available to open " + url, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void updateServiceStatus() {
@@ -355,6 +463,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             int color = shizukuConnected ? 0xFF4CAF50 : 0xFFF44336;
             binding.panelStatus.indicatorShizuku.setBackgroundTintList(ColorStateList.valueOf(color));
             binding.panelStatus.textShizukuStatus.setText(shizukuConnected ? "Connected" : "Disconnected");
+            binding.panelStatus.textShizukuUid.setText(shizukuConnected ?
+                    "Shell Context: Authorized (UID 2000 Privileged)" :
+                    "Shell Context: Authorization Required");
             binding.panelStatus.textLogs.setText(getActivityLog());
         }
     }
@@ -362,6 +473,10 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     @Override
     protected void onResume() {
         super.onResume();
+        if (appliedThemeKey != null && !appliedThemeKey.equals(ThemeHelper.currentThemeKey(this))) {
+            recreate();
+            return;
+        }
         updateServiceStatus();
         loadRecordings();
         refreshStatusPanel();
@@ -375,6 +490,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        ioExecutor.shutdownNow();
         Shizuku.removeBinderReceivedListener(BINDER_RECEIVED_LISTENER);
         Shizuku.removeBinderDeadListener(BINDER_DEAD_LISTENER);
         Shizuku.removeRequestPermissionResultListener(PERM_RESULT_LISTENER);
@@ -385,10 +501,28 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         if (binding == null) return;
 
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
-        List<String> rawFiles = ShellManager.listFiles(saveFolder);
+        String folder = saveFolder;
 
-        recordingItems.clear();
-        for (String raw : rawFiles) {
+        binding.panelRecordings.progressLoading.setVisibility(View.VISIBLE);
+        ioExecutor.execute(() -> {
+            List<RecordingItem> scanned = scanRecordings(folder);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                recordingItems.clear();
+                recordingItems.addAll(scanned);
+                adapter.notifyDataSetChanged();
+                binding.panelRecordings.progressLoading.setVisibility(View.GONE);
+
+                boolean empty = recordingItems.isEmpty();
+                binding.panelRecordings.textEmptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
+                binding.panelRecordings.recyclerRecordings.setVisibility(empty ? View.GONE : View.VISIBLE);
+            });
+        });
+    }
+
+    private List<RecordingItem> scanRecordings(String folder) {
+        List<RecordingItem> items = new ArrayList<>();
+        for (String raw : ShellManager.listFiles(folder)) {
             String[] parts = raw.split("\\|");
             if (parts.length >= 3) {
                 File file = new File(parts[0]);
@@ -400,75 +534,100 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                     modifiedSec = Long.parseLong(parts[2]);
                 } catch (Exception ignored) {}
 
-                String caller = "Unknown Caller";
-                String dateStr = "";
-
-                String nameWithoutExt = name.replace(".wav", "");
-                int lastUnderscore = nameWithoutExt.lastIndexOf('_');
-                if (lastUnderscore > 0) {
-                    int dateUnderscore = nameWithoutExt.substring(0, lastUnderscore).lastIndexOf('_');
-                    if (dateUnderscore > 0) {
-                        caller = nameWithoutExt.substring(0, dateUnderscore);
-                        dateStr = nameWithoutExt.substring(dateUnderscore + 1).replace('_', ' ');
-                    } else {
-                        caller = nameWithoutExt.substring(0, lastUnderscore);
-                        dateStr = nameWithoutExt.substring(lastUnderscore + 1).replace('-', ':');
-                    }
-                } else {
-                    caller = nameWithoutExt;
-                }
-
-                if (dateStr.isEmpty() && modifiedSec > 0) {
-                    dateStr = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.US).format(new Date(modifiedSec * 1000));
-                }
+                String caller = resolveCallerLabel(name);
+                String dateStr = resolveDateLabel(name, modifiedSec);
 
                 long durationSec = size / 32000;
                 long min = durationSec / 60;
                 long sec = durationSec % 60;
                 String durationFormatted = String.format(Locale.US, "%02d:%02d", min, sec);
-                String sizeFormatted = String.format(Locale.US, "%.1f MB", (double) size / (1024 * 1024));
 
-                String details = "WAV • " + durationFormatted + " • " + sizeFormatted;
-                recordingItems.add(new RecordingItem(file, caller, dateStr, details));
+                items.add(new RecordingItem(file, caller, dateStr,
+                        durationFormatted, modifiedSec * 1000));
             }
         }
-
-        Collections.sort(recordingItems, (a, b) -> b.getFile().getName().compareTo(a.getFile().getName()));
-        adapter.notifyDataSetChanged();
-
-        if (recordingItems.isEmpty()) {
-            binding.panelRecordings.textEmptyState.setVisibility(View.VISIBLE);
-            binding.panelRecordings.recyclerRecordings.setVisibility(View.GONE);
-        } else {
-            binding.panelRecordings.textEmptyState.setVisibility(View.GONE);
-            binding.panelRecordings.recyclerRecordings.setVisibility(View.VISIBLE);
-        }
+        Collections.sort(items, (a, b) -> Long.compare(b.getTimestampMs(), a.getTimestampMs()));
+        return items;
     }
 
-    // ─── External Playback ──────────────────────────────────────────────────
+    private static final Pattern FILE_DATE_PATTERN =
+            Pattern.compile("\\d{2}-\\d{2}-\\d{4}_\\d{2}-\\d{2}-\\d{2}");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("\\+?\\d[\\d -]{4,}\\d");
 
-    private void openRecordingFile(RecordingItem item) {
-        File cacheFile = new File(getCacheDir(), "temp_open.wav");
+    private static final java.util.Map<String, String> contactNameCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String resolveCallerLabel(String fileName) {
+        String remainder = stripKnownTags(fileName);
+        if (remainder.isEmpty()) return "Unknown Caller";
+
+        Matcher phone = PHONE_PATTERN.matcher(remainder);
+        if (!phone.find()) return remainder;
+
+        String number = phone.group().replaceAll("[ -]", "");
+        String rest = (remainder.substring(0, phone.start()) + " " + remainder.substring(phone.end()))
+                .replaceAll("\\s+", " ").trim();
+        if (!rest.isEmpty()) return rest;
+
+        String cached = contactNameCache.get(number);
+        if (cached == null) {
+            cached = ContactResolver.getContactName(this, number);
+            contactNameCache.put(number, cached);
+        }
+        return cached;
+    }
+
+    private String resolveDateLabel(String fileName, long modifiedSec) {
+        Matcher matcher = FILE_DATE_PATTERN.matcher(fileName);
+        if (matcher.find()) {
+            try {
+                Date parsed = new SimpleDateFormat("dd-MM-yyyy_HH-mm-ss", Locale.US).parse(matcher.group());
+                if (parsed != null) return DISPLAY_DATE_FORMAT.format(parsed);
+            } catch (Exception ignored) {}
+        }
+        if (modifiedSec > 0) {
+            return DISPLAY_DATE_FORMAT.format(new Date(modifiedSec * 1000));
+        }
+        return "";
+    }
+
+    private static final SimpleDateFormat DISPLAY_DATE_FORMAT =
+            new SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US);
+
+    private String stripKnownTags(String fileName) {
+        String base = fileName.endsWith(".wav")
+                ? fileName.substring(0, fileName.length() - 4)
+                : fileName;
+        return FILE_DATE_PATTERN.matcher(base).replaceAll(" ")
+                .replaceAll("(?i)(incoming|outgoing)", " ")
+                .replace('_', ' ')
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private interface CacheReadyAction {
+        void onReady(File cacheFile);
+    }
+
+    private void withCachedCopy(RecordingItem item, String cacheName, String failureMessage,
+                                CacheReadyAction onReady) {
+        File cacheFile = new File(getCacheDir(), cacheName);
         if (cacheFile.exists()) {
             cacheFile.delete();
         }
 
-        boolean copied = ShellManager.copyFile(item.getFile().getAbsolutePath(), cacheFile.getAbsolutePath());
-        if (!copied || !cacheFile.exists()) {
-            Toast.makeText(this, "Failed to load recording file", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        try {
-            Uri contentUri = FileProvider.getUriForFile(
-                    this, "com.github.callrecorder.fileprovider", cacheFile);
-            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
-            viewIntent.setDataAndType(contentUri, "audio/wav");
-            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(viewIntent);
-        } catch (Exception e) {
-            Toast.makeText(this, "No application found to play this file", Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, "Preparing recording…", Toast.LENGTH_SHORT).show();
+        ioExecutor.execute(() -> {
+            boolean pulled = ShellManager.pullFile(item.getFile().getAbsolutePath(), cacheFile);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!pulled) {
+                    Toast.makeText(this, failureMessage, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                onReady.onReady(cacheFile);
+            });
+        });
     }
 
     private void showDeleteConfirmDialog(RecordingItem item) {
@@ -489,29 +648,20 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void shareRecording(RecordingItem item) {
-        File cacheFile = new File(getCacheDir(), "temp_share.wav");
-        if (cacheFile.exists()) {
-            cacheFile.delete();
-        }
+        withCachedCopy(item, "temp_share.wav", "Failed to prepare file for sharing", cacheFile -> {
+            try {
+                Uri contentUri = FileProvider.getUriForFile(
+                        this, "com.github.callrecorder.fileprovider", cacheFile);
 
-        boolean copied = ShellManager.copyFile(item.getFile().getAbsolutePath(), cacheFile.getAbsolutePath());
-        if (!copied || !cacheFile.exists()) {
-            Toast.makeText(this, "Failed to prepare file for sharing", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        try {
-            Uri contentUri = FileProvider.getUriForFile(
-                    this, "com.github.callrecorder.fileprovider", cacheFile);
-
-            Intent shareIntent = new Intent(Intent.ACTION_SEND);
-            shareIntent.setType("audio/wav");
-            shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(shareIntent, "Share Call Recording"));
-        } catch (Exception e) {
-            Toast.makeText(this, "Error sharing file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-        }
+                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                shareIntent.setType("audio/wav");
+                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(shareIntent, "Share Call Recording"));
+            } catch (Exception e) {
+                Toast.makeText(this, "Error sharing file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void showTemplateDialog() {
@@ -543,8 +693,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 .setNegativeButton("Cancel", null)
                 .show();
     }
-
-    // ─── Callback interface for telephony broadcasts ─────────────────────────
 
     @Override
     public void onCallStateChanged(String state, String number, String logMessage) {
@@ -603,8 +751,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             }
         }
     }
-
-    // ─── Logging ─────────────────────────────────────────────────────────────
 
     public void uiLog(String message) {
         String ts = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());

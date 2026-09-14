@@ -4,8 +4,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.telephony.TelephonyManager;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -30,6 +33,11 @@ public class CallStateReceiver extends BroadcastReceiver {
 
     public static void setListener(CallStateListener listener) {
         stateListener = listener;
+    }
+
+    private static void toast(Context context, String message) {
+        new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(context.getApplicationContext(), message, Toast.LENGTH_SHORT).show());
     }
 
     @Override
@@ -87,7 +95,6 @@ public class CallStateReceiver extends BroadcastReceiver {
                 return;
             }
 
-            // Direction filtering
             if (isOutgoingCall) {
                 if (!prefs.getBoolean("auto_outgoing", true)) {
                     Log.d(TAG, "Auto-record outgoing calls disabled. Skipping.");
@@ -118,14 +125,19 @@ public class CallStateReceiver extends BroadcastReceiver {
                     stateListener.onCallStateChanged("STARTING", savedNumber, "Auto-starting recording for: " + savedNumber);
                 }
                 Log.d(TAG, "Auto-starting recording via shell...");
+                RecordingService.start(context, savedNumber);
+
                 String result = ShellManager.startRecording();
                 Log.d(TAG, "Start recording result: " + result);
                 if (result.contains("SUCCESS")) {
                     isRecordingActive = true;
+                    toast(context, "Recording started");
                     if (stateListener != null) {
                         stateListener.onCallStateChanged("STARTED", savedNumber, "Call recording active.");
                     }
                 } else {
+                    RecordingService.stop(context);
+                    toast(context, "Recording failed");
                     if (stateListener != null) {
                         stateListener.onCallStateChanged("ERROR", savedNumber, "Failed to start: " + result);
                     }
@@ -171,12 +183,18 @@ public class CallStateReceiver extends BroadcastReceiver {
                 
                 String fullPath = saveFolder + "/" + finalName;
 
+                toast(context, "Recording saved");
+                RecordingNotificationManager.showSavedNotification(context, fullPath, finalName);
+
                 if (stateListener != null) {
                     stateListener.onCallStateChanged("SAVED", fullPath, "Saved file: " + finalName);
                 }
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to auto-stop recording", e);
+        } finally {
+            isRecordingActive = false;
+            RecordingService.stop(context);
         }
     }
 }

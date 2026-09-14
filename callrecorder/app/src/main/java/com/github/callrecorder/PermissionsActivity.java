@@ -20,6 +20,7 @@ import androidx.core.app.ActivityCompat;
 
 import com.github.callrecorder.databinding.ActivityPermissionsBinding;
 import com.github.callrecorder.databinding.ItemPermissionRowBinding;
+import com.github.callrecorder.util.AutoStartHelper;
 import com.github.callrecorder.util.ThemeHelper;
 
 import rikka.shizuku.Shizuku;
@@ -36,6 +37,7 @@ public class PermissionsActivity extends AppCompatActivity {
     private static final int REQ_CALL_LOG = 204;
     private static final int REQ_FOLDER = 300;
     private static final int REQ_SHIZUKU = 100;
+    private static final int REQ_STORAGE = 205;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,7 +52,9 @@ public class PermissionsActivity extends AppCompatActivity {
         setupRow(binding.rowPhone, "Phone state", "Detect incoming and outgoing calls");
         setupRow(binding.rowMicrophone, "Microphone", "Capture call audio");
         setupRow(binding.rowCallLog, "Call log", "Match call details securely");
+        setupRow(binding.rowStorage, "Storage", "Browse saved recordings without Shizuku");
         setupRow(binding.rowBattery, "Battery optimization", "Keep listener alive in background");
+        setupRow(binding.rowAutostart, "Autostart", "Allow launching in background (OEM setting)");
         setupRow(binding.rowFolder, "Save folder", "Choose where recordings are stored");
 
         binding.rowShizuku.getRoot().setOnClickListener(v -> requestShizuku());
@@ -62,8 +66,19 @@ public class PermissionsActivity extends AppCompatActivity {
                 requestOne(android.Manifest.permission.RECORD_AUDIO, REQ_MIC));
         binding.rowCallLog.getRoot().setOnClickListener(v ->
                 requestOne(android.Manifest.permission.READ_CALL_LOG, REQ_CALL_LOG));
+        binding.rowStorage.getRoot().setOnClickListener(v -> requestOne(storagePermission(), REQ_STORAGE));
         binding.rowBattery.getRoot().setOnClickListener(v -> requestBatteryOptimizationBypass());
+        binding.rowAutostart.getRoot().setOnClickListener(v -> {
+            prefs.edit().putBoolean("autostart_visited", true).apply();
+            AutoStartHelper.open(this);
+        });
         binding.rowFolder.getRoot().setOnClickListener(v -> pickFolder());
+
+        binding.btnSkip.setOnClickListener(v -> {
+            prefs.edit().putBoolean("permissions_configured", true).apply();
+            startActivity(new Intent(this, MainActivity.class));
+            finish();
+        });
 
         binding.btnProceed.setOnClickListener(v -> {
             if (!allPermissionsGranted()) {
@@ -96,11 +111,7 @@ public class PermissionsActivity extends AppCompatActivity {
     }
 
     private boolean isBatteryOk() {
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {
-            return pm.isIgnoringBatteryOptimizations(getPackageName());
-        }
-        return true;
+        return com.github.callrecorder.util.BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this);
     }
 
     private boolean isFolderOk() {
@@ -130,7 +141,11 @@ public class PermissionsActivity extends AppCompatActivity {
         setIndicator(binding.rowPhone, isGranted(android.Manifest.permission.READ_PHONE_STATE));
         setIndicator(binding.rowMicrophone, isGranted(android.Manifest.permission.RECORD_AUDIO));
         setIndicator(binding.rowCallLog, isGranted(android.Manifest.permission.READ_CALL_LOG));
+        setIndicator(binding.rowStorage, isGranted(storagePermission()));
         setIndicator(binding.rowBattery, isBatteryOk());
+        setIndicator(binding.rowAutostart, prefs.getBoolean("autostart_visited", false));
+        binding.rowAutostart.getRoot().setVisibility(
+                AutoStartHelper.hasAutoStartSettings(this) ? android.view.View.VISIBLE : android.view.View.GONE);
 
         boolean folderOk = isFolderOk();
         setIndicator(binding.rowFolder, folderOk);
@@ -186,17 +201,14 @@ public class PermissionsActivity extends AppCompatActivity {
         ActivityCompat.requestPermissions(this, new String[]{permission}, requestCode);
     }
 
+    private String storagePermission() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? android.Manifest.permission.READ_MEDIA_AUDIO
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
     private void requestBatteryOptimizationBypass() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                @SuppressLint("BatteryLife")
-                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                intent.setData(Uri.parse("package:" + getPackageName()));
-                startActivity(intent);
-            } catch (Exception e) {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            }
-        }
+        com.github.callrecorder.util.BatteryOptimizationHelper.requestBypass(this);
     }
 
     private void pickFolder() {

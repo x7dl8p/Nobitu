@@ -1,18 +1,22 @@
 package com.github.callrecorder.ui.recordings;
 
 import java.io.File;
+import java.io.Serializable;
 
-public class RecordingItem {
+public class RecordingItem implements Serializable {
     private final File file;
     private final String callerName;
     private final String dateString;
-    private final String details;
+    private final String duration;
+    private final long timestampMs;
 
-    public RecordingItem(File file, String callerName, String dateString, String details) {
+    public RecordingItem(File file, String callerName, String dateString,
+                         String duration, long timestampMs) {
         this.file = file;
         this.callerName = callerName;
         this.dateString = dateString;
-        this.details = details;
+        this.duration = duration;
+        this.timestampMs = timestampMs;
     }
 
     public File getFile() {
@@ -27,7 +31,11 @@ public class RecordingItem {
         return dateString;
     }
 
-    public String getDetails() {
-        return details;
+    public String getDuration() {
+        return duration;
+    }
+
+    public long getTimestampMs() {
+        return timestampMs;
     }
 }

@@ -1,5 +1,6 @@
 package com.github.callrecorder.ui.recordings;
 
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import android.widget.PopupMenu;
@@ -8,8 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
+import java.util.Locale;
 
-import com.github.callrecorder.R;
 import com.github.callrecorder.databinding.ItemRecordingBinding;
 
 public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.ViewHolder> {
@@ -41,22 +42,23 @@ public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.View
         RecordingItem item = items.get(position);
         holder.binding.textCallerName.setText(item.getCallerName());
         holder.binding.textDate.setText(item.getDateString());
-        holder.binding.textDetails.setText(item.getDetails());
+        holder.binding.textDuration.setText(item.getDuration());
 
-        String initial = "U";
-        if (item.getCallerName() != null && !item.getCallerName().isEmpty()) {
-            initial = item.getCallerName().substring(0, 1).toUpperCase();
-        }
+        String callerName = item.getCallerName();
+        String initial = (callerName == null || callerName.trim().isEmpty())
+                ? "?"
+                : callerName.trim().substring(0, 1).toUpperCase(Locale.US);
         holder.binding.textAvatar.setText(initial);
 
         holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onItemClick(item, position);
+            int adapterPosition = holder.getBindingAdapterPosition();
+            if (listener != null && adapterPosition != RecyclerView.NO_POSITION) {
+                listener.onItemClick(item, adapterPosition);
             }
         });
 
         holder.binding.btnMore.setOnClickListener(v -> {
-            PopupMenu menu = new PopupMenu(v.getContext(), v);
+            PopupMenu menu = new PopupMenu(v.getContext(), v, Gravity.END);
             menu.getMenu().add(0, 1, 0, "Share");
             menu.getMenu().add(0, 2, 1, "Delete");
             menu.setOnMenuItemClickListener(menuItem -> {
@@ -66,7 +68,7 @@ public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.View
                     return true;
                 }
                 if (menuItem.getItemId() == 2) {
-                    listener.onDeleteClick(item, position);
+                    listener.onDeleteClick(item, holder.getBindingAdapterPosition());
                     return true;
                 }
                 return false;
