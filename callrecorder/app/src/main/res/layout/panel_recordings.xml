@@ -67,6 +67,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
+            android:id="@+id/empty_title"
             android:text="No recordings yet"
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textColor="?attr/colorOnSurface" />
@@ -77,6 +78,7 @@
             android:layout_marginTop="6dp"
             android:gravity="center"
             android:lineSpacingExtra="2dp"
+            android:id="@+id/empty_body"
             android:text="Incoming and outgoing calls are recorded automatically and will show up here."
             android:textAlignment="center"
             android:textAppearance="?attr/textAppearanceBodyMedium"

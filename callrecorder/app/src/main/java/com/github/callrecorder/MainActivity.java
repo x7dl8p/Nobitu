@@ -2,6 +2,7 @@ package com.github.callrecorder;
 
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
+import android.animation.TimeInterpolator;
 import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -46,6 +47,7 @@ import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.recorder.RecordingNotificationManager;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
+import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.ui.ignorelist.IgnoreListAdapter;
 import com.github.callrecorder.shell.ShellManager;
@@ -65,7 +67,10 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private String saveFolder = "/sdcard/CallRecordings";
     private SharedPreferences prefs;
 
+    private final List<RecordingItem> allRecordings = new ArrayList<>();
     private List<RecordingItem> recordingItems = new ArrayList<>();
+    private Long rangeFrom;
+    private Long rangeTo;
     private final java.util.concurrent.ExecutorService ioExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingAdapter adapter;
@@ -128,6 +133,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         setupBottomNavigation();
         setupRecordingsPanel();
+        setupDateFilter();
         setupStatusPanel();
         setupIgnorePanel();
         setupSettingsPanel();
@@ -191,9 +197,25 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private void setupBottomNavigation() {
         binding.bottomNav.setOnItemSelectedListener(item -> {
             showTab(item.getItemId());
+            springIcon(item.getItemId());
             return true;
         });
         binding.bottomNav.setSelectedItemId(R.id.nav_recordings);
+    }
+
+    private static final TimeInterpolator SPRING = input ->
+            (float) (1 - Math.exp(-5 * input) * Math.cos(9 * input));
+
+    private void springIcon(int itemId) {
+        View item = binding.bottomNav.findViewById(itemId);
+        if (item == null) return;
+        View icon = item.findViewById(com.google.android.material.R.id.navigation_bar_item_icon_view);
+        if (icon == null) return;
+
+        icon.animate().cancel();
+        icon.setScaleX(1.38f);
+        icon.setScaleY(1.38f);
+        icon.animate().scaleX(1f).scaleY(1f).setDuration(720).setInterpolator(SPRING);
     }
 
     private void showTab(int itemId) {
@@ -202,16 +224,13 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelIgnore.getRoot().setVisibility(itemId == R.id.nav_ignore_list ? View.VISIBLE : View.GONE);
         binding.panelSettings.getRoot().setVisibility(itemId == R.id.nav_settings ? View.VISIBLE : View.GONE);
 
-        if (itemId == R.id.nav_recordings) {
-            binding.toolbar.setTitle("Recordings");
-        } else if (itemId == R.id.nav_status) {
-            binding.toolbar.setTitle("Status");
+        binding.dateFilterButton.setVisibility(
+                itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
+
+        if (itemId == R.id.nav_status) {
             refreshStatusPanel();
         } else if (itemId == R.id.nav_ignore_list) {
-            binding.toolbar.setTitle("Ignore List");
             refreshIgnorePanel();
-        } else if (itemId == R.id.nav_settings) {
-            binding.toolbar.setTitle("Settings");
         }
     }
 
@@ -508,16 +527,59 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             List<RecordingItem> scanned = scanRecordings(folder);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || binding == null) return;
-                recordingItems.clear();
-                recordingItems.addAll(scanned);
-                adapter.notifyDataSetChanged();
+                allRecordings.clear();
+                allRecordings.addAll(scanned);
                 binding.panelRecordings.progressLoading.setVisibility(View.GONE);
-
-                boolean empty = recordingItems.isEmpty();
-                binding.panelRecordings.textEmptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
-                binding.panelRecordings.recyclerRecordings.setVisibility(empty ? View.GONE : View.VISIBLE);
+                applyDateFilter();
             });
         });
+    }
+
+    private void setupDateFilter() {
+        binding.dateFilterButton.setOnClickListener(v -> {
+            Set<Long> days = new HashSet<>();
+            for (RecordingItem item : allRecordings) {
+                days.add(DateRangePickerBottomSheet.startOfDay(item.getTimestampMs()));
+            }
+            DateRangePickerBottomSheet sheet =
+                    DateRangePickerBottomSheet.newInstance(days, rangeFrom, rangeTo);
+            sheet.setOnRangeSelectedListener((from, to) -> {
+                rangeFrom = from;
+                rangeTo = to;
+                applyDateFilter();
+            });
+            sheet.show(getSupportFragmentManager(), "DateRangePicker");
+        });
+    }
+
+    private void applyDateFilter() {
+        if (binding == null) return;
+
+        recordingItems.clear();
+        for (RecordingItem item : allRecordings) {
+            long day = DateRangePickerBottomSheet.startOfDay(item.getTimestampMs());
+            if (rangeFrom == null || (day >= rangeFrom && day <= rangeTo)) {
+                recordingItems.add(item);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        binding.dateFilterButton.setText(rangeLabel());
+
+        boolean empty = recordingItems.isEmpty();
+        binding.panelRecordings.textEmptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
+        binding.panelRecordings.recyclerRecordings.setVisibility(empty ? View.GONE : View.VISIBLE);
+        binding.panelRecordings.emptyTitle.setText(rangeFrom == null
+                ? "No recordings yet" : "Nothing in this range");
+        binding.panelRecordings.emptyBody.setText(rangeFrom == null
+                ? "Incoming and outgoing calls are recorded automatically and will show up here."
+                : "Pick another range, or show all dates.");
+    }
+
+    private String rangeLabel() {
+        if (rangeFrom == null) return "All dates";
+        SimpleDateFormat day = new SimpleDateFormat("d MMM", Locale.US);
+        if (rangeFrom.equals(rangeTo)) return day.format(new Date(rangeFrom));
+        return day.format(new Date(rangeFrom)) + " – " + day.format(new Date(rangeTo));
     }
 
     private List<RecordingItem> scanRecordings(String folder) {
