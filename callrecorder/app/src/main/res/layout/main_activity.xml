@@ -56,21 +56,21 @@
         app:layout_constraintTop_toBottomOf="@id/app_bar">
 
         <include
-            android:id="@+id/panel_recordings"
-            layout="@layout/panel_recordings"
+            android:id="@+id/panel_contacts"
+            layout="@layout/panel_contacts"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
         <include
-            android:id="@+id/panel_status"
-            layout="@layout/panel_status"
+            android:id="@+id/panel_recordings"
+            layout="@layout/panel_recordings"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />
 
         <include
-            android:id="@+id/panel_ignore"
-            layout="@layout/panel_ignore"
+            android:id="@+id/panel_status"
+            layout="@layout/panel_status"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />

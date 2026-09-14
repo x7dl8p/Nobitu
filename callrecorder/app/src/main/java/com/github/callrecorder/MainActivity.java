@@ -49,9 +49,13 @@ import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
-import com.github.callrecorder.ui.ignorelist.IgnoreListAdapter;
+import com.github.callrecorder.ui.calls.CallHistoryAdapter;
+import com.github.callrecorder.ui.calls.CallHistoryItem;
+import com.github.callrecorder.ui.calls.CallHistoryRepository;
+import com.github.callrecorder.ui.dialer.DialpadBottomSheet;
 import com.github.callrecorder.shell.ShellManager;
 import com.github.callrecorder.util.ApplicationUtils;
+import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
 
 @SuppressLint({"SetTextI18n", "MissingPermission"})
@@ -61,6 +65,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private static final int REQUEST_CODE_SHIZUKU = 100;
     private static final int REQUEST_CODE_PERMISSIONS = 200;
     private static final int REQUEST_CODE_FOLDER = 300;
+    private static final int REQUEST_CODE_CALL_PHONE = 400;
+    private static final int REQUEST_CODE_DEFAULT_DIALER = 500;
 
     private MainActivityBinding binding;
     private static final StringBuilder activityLog = new StringBuilder();
@@ -76,8 +82,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private RecordingAdapter adapter;
     private String appliedThemeKey;
 
-    private final List<String> ignoreList = new ArrayList<>();
-    private IgnoreListAdapter ignoreAdapter;
+    private final List<CallHistoryItem> callHistoryItems = new ArrayList<>();
+    private CallHistoryAdapter callHistoryAdapter;
+    private String pendingDialNumber;
 
     private final Shizuku.OnBinderReceivedListener BINDER_RECEIVED_LISTENER = () ->
             runOnUiThread(() -> {
@@ -132,10 +139,10 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         appliedThemeKey = ThemeHelper.currentThemeKey(this);
 
         setupBottomNavigation();
+        setupContactsPanel();
         setupRecordingsPanel();
         setupDateFilter();
         setupStatusPanel();
-        setupIgnorePanel();
         setupSettingsPanel();
 
         Shizuku.addBinderReceivedListenerSticky(BINDER_RECEIVED_LISTENER);
@@ -148,7 +155,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         uiLog("App started. Nobitu initialized.");
         updateServiceStatus();
-        showTab(R.id.nav_recordings);
+        showTab(R.id.nav_contacts);
         handlePlayIntent(getIntent());
     }
 
@@ -191,6 +198,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_CODE_PERMISSIONS) {
             loadRecordings();
+            loadCallHistory();
+        } else if (requestCode == REQUEST_CODE_CALL_PHONE) {
+            if (grantResults.length > 0 && grantResults[0] == PERMISSION_GRANTED && pendingDialNumber != null) {
+                dialNumber(pendingDialNumber);
+            }
+            pendingDialNumber = null;
         }
     }
 
@@ -200,7 +213,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             springIcon(item.getItemId());
             return true;
         });
-        binding.bottomNav.setSelectedItemId(R.id.nav_recordings);
+        binding.bottomNav.setSelectedItemId(R.id.nav_contacts);
     }
 
     private static final TimeInterpolator SPRING = input ->
@@ -219,18 +232,18 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void showTab(int itemId) {
+        binding.panelContacts.getRoot().setVisibility(itemId == R.id.nav_contacts ? View.VISIBLE : View.GONE);
         binding.panelRecordings.getRoot().setVisibility(itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
         binding.panelStatus.getRoot().setVisibility(itemId == R.id.nav_status ? View.VISIBLE : View.GONE);
-        binding.panelIgnore.getRoot().setVisibility(itemId == R.id.nav_ignore_list ? View.VISIBLE : View.GONE);
         binding.panelSettings.getRoot().setVisibility(itemId == R.id.nav_settings ? View.VISIBLE : View.GONE);
 
         binding.dateFilterButton.setVisibility(
                 itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
 
-        if (itemId == R.id.nav_status) {
+        if (itemId == R.id.nav_contacts) {
+            loadCallHistory();
+        } else if (itemId == R.id.nav_status) {
             refreshStatusPanel();
-        } else if (itemId == R.id.nav_ignore_list) {
-            refreshIgnorePanel();
         }
     }
 
@@ -315,74 +328,83 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         updateServiceStatus();
     }
 
-    private void setupIgnorePanel() {
-        binding.panelIgnore.recyclerIgnore.setLayoutManager(new LinearLayoutManager(this));
-        ignoreAdapter = new IgnoreListAdapter(ignoreList, number -> {
-            Set<String> s = prefs.getStringSet("ignored_numbers", new HashSet<>());
-            Set<String> newSet = new HashSet<>(s);
-            newSet.remove(number);
-            prefs.edit().putStringSet("ignored_numbers", newSet).apply();
+    private void setupContactsPanel() {
+        binding.panelContacts.recyclerContacts.setLayoutManager(new LinearLayoutManager(this));
+        callHistoryAdapter = new CallHistoryAdapter(callHistoryItems, item -> dialNumber(item.getNumber()));
+        binding.panelContacts.recyclerContacts.setAdapter(callHistoryAdapter);
 
-            ignoreList.remove(number);
-            ignoreAdapter.notifyDataSetChanged();
-            updateIgnoreEmptyState();
-        });
-        binding.panelIgnore.recyclerIgnore.setAdapter(ignoreAdapter);
+        binding.panelContacts.btnSearch.setOnClickListener(v ->
+                startActivity(new Intent(this, ContactSearchActivity.class)));
 
-        binding.panelIgnore.fabAdd.setOnClickListener(v -> {
-            EditText input = new EditText(this);
-            input.setHint("e.g. +123456789");
-            input.setSingleLine(true);
-
-            FrameLayout container = new FrameLayout(this);
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.leftMargin = (int) (24 * getResources().getDisplayMetrics().density);
-            params.rightMargin = (int) (24 * getResources().getDisplayMetrics().density);
-            params.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
-            input.setLayoutParams(params);
-            container.addView(input);
-
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle("Add Ignored Number")
-                    .setMessage("Enter phone number to ignore from call recording:")
-                    .setView(container)
-                    .setPositiveButton("Add", (dialog, which) -> {
-                        String number = input.getText().toString().trim();
-                        if (!number.isEmpty()) {
-                            Set<String> s = prefs.getStringSet("ignored_numbers", new HashSet<>());
-                            Set<String> newSet = new HashSet<>(s);
-                            newSet.add(number);
-                            prefs.edit().putStringSet("ignored_numbers", newSet).apply();
-                            refreshIgnorePanel();
-                        }
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
+        binding.panelContacts.fabDialpad.setOnClickListener(v -> {
+            DialpadBottomSheet sheet = DialpadBottomSheet.newInstance();
+            sheet.setListener(this::dialNumber);
+            sheet.show(getSupportFragmentManager(), "DialpadBottomSheet");
         });
 
-        refreshIgnorePanel();
+        ensureCallLogPermission();
     }
 
-    private void refreshIgnorePanel() {
+    private void ensureCallLogPermission() {
+        List<String> missing = new ArrayList<>();
+        if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
+            missing.add(android.Manifest.permission.READ_CALL_LOG);
+        }
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PERMISSION_GRANTED) {
+            missing.add(android.Manifest.permission.READ_CONTACTS);
+        }
+        if (!missing.isEmpty()) {
+            requestPermissions(missing.toArray(new String[0]), REQUEST_CODE_PERMISSIONS);
+            return;
+        }
+        loadCallHistory();
+    }
+
+    private void loadCallHistory() {
         if (binding == null) return;
-        ignoreList.clear();
-        Set<String> set = prefs.getStringSet("ignored_numbers", new HashSet<>());
-        ignoreList.addAll(set);
-        if (ignoreAdapter != null) {
-            ignoreAdapter.notifyDataSetChanged();
+        if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
+            return;
         }
-        updateIgnoreEmptyState();
+
+        binding.panelContacts.progressLoadingContacts.setVisibility(View.VISIBLE);
+        ioExecutor.execute(() -> {
+            List<CallHistoryItem> scanned = CallHistoryRepository.loadRecent(this, 100);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                callHistoryItems.clear();
+                callHistoryItems.addAll(scanned);
+                callHistoryAdapter.notifyDataSetChanged();
+                binding.panelContacts.progressLoadingContacts.setVisibility(View.GONE);
+
+                boolean empty = callHistoryItems.isEmpty();
+                binding.panelContacts.textEmptyContacts.setVisibility(empty ? View.VISIBLE : View.GONE);
+                binding.panelContacts.recyclerContacts.setVisibility(empty ? View.GONE : View.VISIBLE);
+            });
+        });
     }
 
-    private void updateIgnoreEmptyState() {
-        if (ignoreList.isEmpty()) {
-            binding.panelIgnore.textEmpty.setVisibility(View.VISIBLE);
-            binding.panelIgnore.recyclerIgnore.setVisibility(View.GONE);
+    private void dialNumber(String number) {
+        if (number == null || number.trim().isEmpty()) return;
+        Uri uri = Uri.fromParts("tel", number, null);
+        if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PERMISSION_GRANTED) {
+            startActivity(new Intent(Intent.ACTION_CALL, uri));
         } else {
-            binding.panelIgnore.textEmpty.setVisibility(View.GONE);
-            binding.panelIgnore.recyclerIgnore.setVisibility(View.VISIBLE);
+            pendingDialNumber = number;
+            requestPermissions(new String[]{android.Manifest.permission.CALL_PHONE}, REQUEST_CODE_CALL_PHONE);
         }
+    }
+
+    private void refreshDefaultDialerStatus() {
+        if (binding == null) return;
+        boolean active = DialerRoleHelper.isDefaultDialer(this);
+        binding.panelSettings.textDefaultDialerStatus.setText(active ? "Active" : "Not set");
+    }
+
+    private void refreshWhitelistCount() {
+        if (binding == null) return;
+        int count = prefs.getStringSet("ignored_numbers", new HashSet<>()).size();
+        binding.panelSettings.textWhitelistCount.setText(
+                count == 0 ? "No numbers excluded" : count + " number" + (count == 1 ? "" : "s") + " excluded");
     }
 
     private static final int NAV_HEIGHT_LABELLED_DP = 80;
@@ -438,6 +460,23 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.switchAutoOutgoing.setChecked(prefs.getBoolean("auto_outgoing", true));
         binding.panelSettings.switchAutoOutgoing.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean("auto_outgoing", isChecked).apply());
+
+        binding.panelSettings.btnPermissions.setOnClickListener(v -> {
+            Intent intent = new Intent(this, PermissionsActivity.class);
+            intent.putExtra(PermissionsActivity.EXTRA_FROM_SETTINGS, true);
+            startActivity(intent);
+        });
+
+        binding.panelSettings.btnWhitelist.setOnClickListener(v ->
+                startActivity(new Intent(this, WhitelistActivity.class)));
+        refreshWhitelistCount();
+
+        binding.panelSettings.btnDefaultDialer.setOnClickListener(v -> {
+            if (!DialerRoleHelper.isDefaultDialer(this)) {
+                DialerRoleHelper.requestRole(this, REQUEST_CODE_DEFAULT_DIALER);
+            }
+        });
+        refreshDefaultDialerStatus();
 
         binding.panelSettings.textThemeColor.setText(ThemeHelper.describeTheme(this));
         binding.panelSettings.btnThemeColor.setOnClickListener(v ->
@@ -499,6 +538,11 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         updateServiceStatus();
         loadRecordings();
         refreshStatusPanel();
+        refreshWhitelistCount();
+        refreshDefaultDialerStatus();
+        if (binding.panelContacts.getRoot().getVisibility() == View.VISIBLE) {
+            loadCallHistory();
+        }
     }
 
     @Override
