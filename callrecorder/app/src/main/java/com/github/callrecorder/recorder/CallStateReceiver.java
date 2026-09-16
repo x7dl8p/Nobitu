@@ -4,6 +4,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.CallLog;
 import android.os.Handler;
 import android.os.Looper;
 import android.telephony.TelephonyManager;
@@ -180,25 +183,134 @@ public class CallStateReceiver extends BroadcastReceiver {
 
                 String result = ShellManager.stopRecording(saveFolder, finalName);
                 Log.d(TAG, "Stop recording result: " + result);
-                
+
+                final String numberForCheck = savedNumber;
                 isRecordingActive = false;
                 isOutgoingCall = false; // Reset direction state
                 savedNumber = "Unknown"; // Reset number
                 
                 String fullPath = saveFolder + "/" + finalName;
 
-                toast(context, "Recording saved");
-                RecordingNotificationManager.showSavedNotification(context, fullPath, finalName);
-
-                if (stateListener != null) {
-                    stateListener.onCallStateChanged("SAVED", fullPath, "Saved file: " + finalName);
-                }
+                keepRecordingIfAnswered(context, numberForCheck, fullPath, finalName);
+                return;
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to auto-stop recording", e);
         } finally {
             isRecordingActive = false;
-            RecordingService.stop(context);
         }
+        RecordingService.stop(context);
+    }
+
+    private static void keepRecordingIfAnswered(Context context, String number,
+                                                String fullPath, String fileName) {
+        final Context appContext = context.getApplicationContext();
+        new Thread(() -> {
+            int[] info = null;
+            for (int attempt = 0; attempt < 6 && info == null; attempt++) {
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException ignored) {
+                    break;
+                }
+                info = lastCallInfo(appContext, number);
+            }
+
+            String skipReason = skipReason(info);
+            if (skipReason != null) {
+                ShellManager.deleteFile(fullPath);
+                toast(appContext, skipReason + ", not saved");
+                Log.d(TAG, "Discarded recording (" + skipReason + "): " + fileName);
+            } else {
+                toast(appContext, "Recording saved");
+                RecordingNotificationManager.showSavedNotification(appContext, fullPath, fileName);
+                if (stateListener != null) {
+                    stateListener.onCallStateChanged("SAVED", fullPath, "Saved file: " + fileName);
+                }
+            }
+
+            RecordingService.stop(appContext);
+        }).start();
+    }
+
+    private static String skipReason(int[] info) {
+        if (info == null) {
+            return null;
+        }
+        int type = info[0];
+        int duration = info[1];
+
+        if (type == CallLog.Calls.MISSED_TYPE) {
+            return "Missed call";
+        }
+        if (type == CallLog.Calls.REJECTED_TYPE) {
+            return "Call rejected";
+        }
+        if (type == CallLog.Calls.BLOCKED_TYPE) {
+            return "Call blocked";
+        }
+        if (type == CallLog.Calls.ANSWERED_EXTERNALLY_TYPE) {
+            return "Answered elsewhere";
+        }
+        if (duration == 0) {
+            return "No answer";
+        }
+        return null;
+    }
+
+    private static int[] lastCallInfo(Context context, String number) {
+        if (context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)
+                != PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
+
+        String wanted = lastTenDigits(number);
+        if (wanted.isEmpty()) {
+            return null;
+        }
+
+        String[] projection = {CallLog.Calls.NUMBER, CallLog.Calls.DURATION,
+                CallLog.Calls.DATE, CallLog.Calls.TYPE};
+        try (Cursor cursor = context.getContentResolver().query(
+                CallLog.Calls.CONTENT_URI, projection, null, null,
+                CallLog.Calls.DATE + " DESC")) {
+
+            if (cursor == null) {
+                return null;
+            }
+            int numberIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER);
+            int durationIdx = cursor.getColumnIndex(CallLog.Calls.DURATION);
+            int dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE);
+            int typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE);
+
+            int scanned = 0;
+            while (cursor.moveToNext() && scanned < 10) {
+                scanned++;
+                long date = cursor.getLong(dateIdx);
+                if (System.currentTimeMillis() - date > 5 * 60 * 1000L) {
+                    break;
+                }
+                if (lastTenDigits(cursor.getString(numberIdx)).equals(wanted)) {
+                    return new int[]{cursor.getInt(typeIdx), cursor.getInt(durationIdx)};
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Call log lookup failed", e);
+        }
+        return null;
+    }
+
+    private static String lastTenDigits(String number) {
+        if (number == null) {
+            return "";
+        }
+        StringBuilder digits = new StringBuilder();
+        for (char c : number.toCharArray()) {
+            if (Character.isDigit(c)) {
+                digits.append(c);
+            }
+        }
+        String value = digits.toString();
+        return value.length() > 10 ? value.substring(value.length() - 10) : value;
     }
 }

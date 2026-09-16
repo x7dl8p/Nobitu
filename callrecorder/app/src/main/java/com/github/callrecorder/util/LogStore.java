@@ -91,18 +91,61 @@ public class LogStore {
         return logFile == null || !logFile.exists() ? 0 : logFile.length();
     }
 
+    private static long cachedLength = -1;
+    private static long cachedModified = -1;
+    private static int cachedLines = 0;
+
     public static synchronized int lineCount() {
-        String content = read();
-        if (content.isEmpty()) {
+        if (logFile == null || !logFile.exists()) {
             return 0;
         }
-        int lines = 0;
-        for (int i = 0; i < content.length(); i++) {
-            if (content.charAt(i) == '\n') {
-                lines++;
-            }
+        long length = logFile.length();
+        long modified = logFile.lastModified();
+        if (length == cachedLength && modified == cachedModified) {
+            return cachedLines;
         }
+
+        int lines = 0;
+        try (java.io.BufferedInputStream in =
+                     new java.io.BufferedInputStream(new java.io.FileInputStream(logFile), 32768)) {
+            byte[] buffer = new byte[32768];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                for (int i = 0; i < read; i++) {
+                    if (buffer[i] == '\n') {
+                        lines++;
+                    }
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to count lines", e);
+            return cachedLines;
+        }
+
+        cachedLength = length;
+        cachedModified = modified;
+        cachedLines = lines;
         return lines;
+    }
+
+    public static synchronized String readTail(int maxBytes) {
+        if (logFile == null || !logFile.exists()) {
+            return "";
+        }
+        try (RandomAccessFile raf = new RandomAccessFile(logFile, "r")) {
+            long length = raf.length();
+            long start = Math.max(0, length - maxBytes);
+            raf.seek(start);
+            if (start > 0) {
+                raf.readLine();
+            }
+            byte[] data = new byte[(int) (raf.length() - raf.getFilePointer())];
+            raf.readFully(data);
+            return new String(data, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to read tail", e);
+            return "";
+        }
     }
 
     public static File exportTo(File directory) {

@@ -23,7 +23,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 @SuppressLint("SetTextI18n")
 public class LogsActivity extends AppCompatActivity {
 
+    private static final int TAIL_BYTES = 48 * 1024;
+
     private ActivityLogsBinding binding;
+    private boolean showingAll;
+    private final java.util.concurrent.ExecutorService ioExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,16 +43,43 @@ public class LogsActivity extends AppCompatActivity {
         binding.btnCopy.setOnClickListener(v -> copyLogs());
         binding.btnClear.setOnClickListener(v -> confirmClear());
         binding.btnExport.setOnClickListener(v -> exportLogs());
+        binding.btnLoadAll.setOnClickListener(v -> {
+            showingAll = true;
+            render();
+        });
 
         render();
     }
 
     private void render() {
-        String content = LogStore.read();
-        binding.textLogs.setText(content.isEmpty() ? "No logs recorded yet." : content);
-        binding.textSummary.setText(String.format(Locale.US, "%d entries · %.1f KB",
-                LogStore.lineCount(), LogStore.sizeBytes() / 1024f));
-        binding.scrollLogs.post(() -> binding.scrollLogs.fullScroll(android.view.View.FOCUS_DOWN));
+        final boolean all = showingAll;
+        ioExecutor.execute(() -> {
+            long size = LogStore.sizeBytes();
+            int total = LogStore.lineCount();
+            boolean truncated = !all && size > TAIL_BYTES;
+            String body = truncated ? LogStore.readTail(TAIL_BYTES) : LogStore.read();
+
+            final String content = truncated
+                    ? "… showing the most recent entries of " + total + "\n\n" + body
+                    : body;
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                binding.btnLoadAll.setVisibility(
+                        truncated ? android.view.View.VISIBLE : android.view.View.GONE);
+                binding.textLogs.setText(content.isEmpty() ? "No logs recorded yet." : content);
+                binding.textSummary.setText(String.format(Locale.US, "%d entries · %.1f KB",
+                        total, size / 1024f));
+                binding.scrollLogs.post(
+                        () -> binding.scrollLogs.fullScroll(android.view.View.FOCUS_DOWN));
+            });
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        ioExecutor.shutdownNow();
     }
 
     private void copyLogs() {

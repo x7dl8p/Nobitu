@@ -11,9 +11,14 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.List;
 import java.util.Locale;
 
+import com.github.callrecorder.databinding.ItemLoadMoreBinding;
 import com.github.callrecorder.databinding.ItemRecordingBinding;
 
-public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.ViewHolder> {
+public class RecordingAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+    private static final int TYPE_ITEM = 0;
+    private static final int TYPE_LOAD_MORE = 1;
+    public static final int PAGE_SIZE = 50;
 
     public interface OnItemClickListener {
         void onItemClick(RecordingItem item, int position);
@@ -23,22 +28,47 @@ public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.View
 
     private final List<RecordingItem> items;
     private final OnItemClickListener listener;
+    private int visibleLimit = PAGE_SIZE;
 
     public RecordingAdapter(List<RecordingItem> items, OnItemClickListener listener) {
         this.items = items;
         this.listener = listener;
     }
 
-    @NonNull
-    @Override
-    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ItemRecordingBinding binding = ItemRecordingBinding.inflate(
-                LayoutInflater.from(parent.getContext()), parent, false);
-        return new ViewHolder(binding);
+    public void resetPaging() {
+        visibleLimit = PAGE_SIZE;
+    }
+
+    private boolean hasMore() {
+        return items.size() > visibleLimit;
     }
 
     @Override
-    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+    public int getItemViewType(int position) {
+        return hasMore() && position == visibleLimit ? TYPE_LOAD_MORE : TYPE_ITEM;
+    }
+
+    @NonNull
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == TYPE_LOAD_MORE) {
+            return new LoadMoreHolder(ItemLoadMoreBinding.inflate(inflater, parent, false));
+        }
+        return new ViewHolder(ItemRecordingBinding.inflate(inflater, parent, false));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder rawHolder, int position) {
+        if (rawHolder instanceof LoadMoreHolder) {
+            ((LoadMoreHolder) rawHolder).binding.btnLoadMore.setOnClickListener(v -> {
+                visibleLimit += PAGE_SIZE;
+                notifyDataSetChanged();
+            });
+            return;
+        }
+
+        ViewHolder holder = (ViewHolder) rawHolder;
         RecordingItem item = items.get(position);
         holder.binding.textCallerName.setText(item.getCallerName());
         holder.binding.textDate.setText(item.getDateString());
@@ -79,7 +109,16 @@ public class RecordingAdapter extends RecyclerView.Adapter<RecordingAdapter.View
 
     @Override
     public int getItemCount() {
-        return items.size();
+        return hasMore() ? visibleLimit + 1 : items.size();
+    }
+
+    static class LoadMoreHolder extends RecyclerView.ViewHolder {
+        final ItemLoadMoreBinding binding;
+
+        LoadMoreHolder(ItemLoadMoreBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
+        }
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

@@ -23,7 +23,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -52,9 +54,14 @@ import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.shell.ShellManager;
+import com.github.callrecorder.ui.calls.CallPeopleRepository;
+import com.github.callrecorder.ui.calls.CallPerson;
+import com.github.callrecorder.ui.calls.CallsAdapter;
+import com.github.callrecorder.ui.calls.PinStore;
 import com.github.callrecorder.ui.dashboard.HeatmapView;
 import com.github.callrecorder.util.ApplicationUtils;
 import com.github.callrecorder.util.LogStore;
+import com.github.callrecorder.util.CallPlacer;
 import com.github.callrecorder.util.ThemeHelper;
 
 @SuppressLint({"SetTextI18n", "MissingPermission"})
@@ -64,6 +71,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private static final int REQUEST_CODE_SHIZUKU = 100;
     private static final int REQUEST_CODE_PERMISSIONS = 200;
     private static final int REQUEST_CODE_FOLDER = 300;
+    private static final int REQUEST_CODE_CALL_PHONE = 400;
 
     private MainActivityBinding binding;
     private String saveFolder = "/sdcard/CallRecordings";
@@ -77,6 +85,14 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingAdapter adapter;
     private String appliedThemeKey;
+
+    private static final List<CallPerson> CALL_PEOPLE_CACHE = new ArrayList<>();
+
+    private final List<CallPerson> callPeople = new ArrayList<>();
+    private CallsAdapter callsAdapter;
+    private PinStore pinStore;
+    private ItemTouchHelper callsTouchHelper;
+    private String pendingCallNumber;
 
     private final Shizuku.OnBinderReceivedListener BINDER_RECEIVED_LISTENER = () ->
             runOnUiThread(() -> {
@@ -130,7 +146,10 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
         appliedThemeKey = ThemeHelper.currentThemeKey(this);
 
+        pinStore = new PinStore(this);
+
         setupBottomNavigation();
+        setupCallsPanel();
         setupRecordingsPanel();
         setupDateFilter();
         setupDashboard();
@@ -146,7 +165,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         uiLog("App started. Nobitu initialized.");
         updateServiceStatus();
-        showTab(R.id.nav_recordings);
+        showTab(R.id.nav_calls);
         handlePlayIntent(getIntent());
     }
 
@@ -189,16 +208,25 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_CODE_PERMISSIONS) {
             loadRecordings();
+            loadCallPeople();
+        } else if (requestCode == REQUEST_CODE_CALL_PHONE) {
+            if (grantResults.length > 0 && grantResults[0] == PERMISSION_GRANTED
+                    && pendingCallNumber != null) {
+                placeCall(pendingCallNumber);
+            }
+            pendingCallNumber = null;
         }
     }
 
     private void setupBottomNavigation() {
         binding.bottomNav.setOnItemSelectedListener(item -> {
-            showTab(item.getItemId());
-            springIcon(item.getItemId());
+            int id = item.getItemId();
+            showTab(id);
+            springIcon(id);
+            binding.bottomNav.postDelayed(() -> refreshTabData(id), 260);
             return true;
         });
-        binding.bottomNav.setSelectedItemId(R.id.nav_recordings);
+        binding.bottomNav.setSelectedItemId(R.id.nav_calls);
     }
 
     private static final TimeInterpolator SPRING = input ->
@@ -217,15 +245,170 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void showTab(int itemId) {
+        binding.panelCalls.getRoot().setVisibility(itemId == R.id.nav_calls ? View.VISIBLE : View.GONE);
         binding.panelRecordings.getRoot().setVisibility(itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
         binding.panelDashboard.getRoot().setVisibility(itemId == R.id.nav_dashboard ? View.VISIBLE : View.GONE);
         binding.panelSettings.getRoot().setVisibility(itemId == R.id.nav_settings ? View.VISIBLE : View.GONE);
 
         binding.dateFilterButton.setVisibility(
                 itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
+        binding.btnToolbarSearch.setVisibility(
+                itemId == R.id.nav_calls ? View.VISIBLE : View.GONE);
 
-        if (itemId == R.id.nav_dashboard) {
+    }
+
+    private void refreshTabData(int itemId) {
+        if (isFinishing() || isDestroyed() || binding == null) return;
+        if (itemId == R.id.nav_calls) {
+            loadCallPeople();
+        } else if (itemId == R.id.nav_dashboard) {
             refreshDashboard();
+        }
+    }
+
+    private void setupCallsPanel() {
+        binding.panelCalls.recyclerCalls.setLayoutManager(new LinearLayoutManager(this));
+        callsAdapter = new CallsAdapter(callPeople, new CallsAdapter.Listener() {
+            @Override
+            public void onOpenRecordings(CallPerson person) {
+                Intent intent = new Intent(MainActivity.this, ContactRecordingsActivity.class);
+                intent.putExtra(ContactRecordingsActivity.EXTRA_NUMBER, person.getNumber());
+                intent.putExtra(ContactRecordingsActivity.EXTRA_NAME, person.getDisplayName());
+                startActivity(intent);
+            }
+
+            @Override
+            public void onCall(CallPerson person) {
+                placeCall(person.getNumber());
+            }
+
+            @Override
+            public void onTogglePin(CallPerson person) {
+                pinStore.toggle(person.getNumber());
+                applyPinning();
+            }
+
+            @Override
+            public void onCopyNumber(CallPerson person) {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Phone number", person.getNumber()));
+                    Toast.makeText(MainActivity.this, "Number copied", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onWhatsApp(CallPerson person) {
+                openWhatsApp(person.getNumber());
+            }
+
+            @Override
+            public void onStartDrag(RecyclerView.ViewHolder holder) {
+                callsTouchHelper.startDrag(holder);
+            }
+        });
+        binding.panelCalls.recyclerCalls.setAdapter(callsAdapter);
+
+        callsTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+            @Override
+            public boolean isLongPressDragEnabled() {
+                return false;
+            }
+
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView,
+                                  @NonNull RecyclerView.ViewHolder source,
+                                  @NonNull RecyclerView.ViewHolder target) {
+                int from = source.getBindingAdapterPosition();
+                int to = target.getBindingAdapterPosition();
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false;
+                if (!callPeople.get(from).isPinned() || !callPeople.get(to).isPinned()) return false;
+
+                pinStore.move(callPeople.get(from).getNumber(), callPeople.get(to).getNumber());
+                Collections.swap(callPeople, from, to);
+                callsAdapter.notifyItemMoved(from, to);
+                return true;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder holder, int direction) {
+            }
+        });
+        callsTouchHelper.attachToRecyclerView(binding.panelCalls.recyclerCalls);
+
+        binding.btnToolbarSearch.setOnClickListener(v ->
+                startActivity(new Intent(this, ContactSearchActivity.class)));
+
+        binding.panelCalls.fabDialpad.setOnClickListener(v -> {
+            Intent intent = new Intent(this, ContactSearchActivity.class);
+            intent.putExtra(ContactSearchActivity.EXTRA_DIAL_MODE, true);
+            startActivity(intent);
+        });
+    }
+
+    private void loadCallPeople() {
+        if (binding == null) return;
+        if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_CALL_LOG},
+                    REQUEST_CODE_PERMISSIONS);
+            return;
+        }
+
+        if (!CALL_PEOPLE_CACHE.isEmpty() && callPeople.isEmpty()) {
+            callPeople.addAll(CALL_PEOPLE_CACHE);
+            callsAdapter.notifyDataSetChanged();
+            binding.panelCalls.emptyCalls.setVisibility(View.GONE);
+            binding.panelCalls.recyclerCalls.setVisibility(View.VISIBLE);
+        }
+
+        ioExecutor.execute(() -> {
+            List<CallPerson> scanned = CallPeopleRepository.loadPeople(this, 400);
+            final List<CallPerson> people =
+                    CallPeopleRepository.withMissingPins(this, scanned, pinStore.getOrder());
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                callPeople.clear();
+                callPeople.addAll(CallPeopleRepository.applyPinning(people, pinStore.getOrder()));
+                CALL_PEOPLE_CACHE.clear();
+                CALL_PEOPLE_CACHE.addAll(callPeople);
+                callsAdapter.resetPaging();
+                callsAdapter.notifyDataSetChanged();
+
+                boolean empty = callPeople.isEmpty();
+                binding.panelCalls.emptyCalls.setVisibility(empty ? View.VISIBLE : View.GONE);
+                binding.panelCalls.recyclerCalls.setVisibility(empty ? View.GONE : View.VISIBLE);
+            });
+        });
+    }
+
+    private void applyPinning() {
+        List<CallPerson> reordered = CallPeopleRepository.applyPinning(
+                new ArrayList<>(callPeople), pinStore.getOrder());
+        callPeople.clear();
+        callPeople.addAll(reordered);
+        callsAdapter.notifyDataSetChanged();
+    }
+
+    private void placeCall(String number) {
+        if (number == null || number.trim().isEmpty()) return;
+        if (CallPlacer.place(this, number)) {
+            return;
+        }
+        pendingCallNumber = number;
+        requestPermissions(new String[]{android.Manifest.permission.CALL_PHONE},
+                REQUEST_CODE_CALL_PHONE);
+    }
+
+    private void openWhatsApp(String number) {
+        String digits = number == null ? "" : number.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digits));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "WhatsApp not available", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -492,6 +675,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         loadRecordings();
         refreshDashboard();
         refreshWhitelistCount();
+        if (binding.panelCalls.getRoot().getVisibility() == View.VISIBLE) {
+            loadCallPeople();
+        }
     }
 
     @Override
@@ -515,14 +701,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
         String folder = saveFolder;
 
-        binding.panelRecordings.progressLoading.setVisibility(View.VISIBLE);
         ioExecutor.execute(() -> {
             List<RecordingItem> scanned = scanRecordings(folder);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || binding == null) return;
                 allRecordings.clear();
                 allRecordings.addAll(scanned);
-                binding.panelRecordings.progressLoading.setVisibility(View.GONE);
                 applyDateFilter();
                 refreshHeatmap();
             });
@@ -556,6 +740,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 recordingItems.add(item);
             }
         }
+        adapter.resetPaging();
         adapter.notifyDataSetChanged();
         binding.dateFilterButton.setText(rangeLabel());
 

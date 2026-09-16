@@ -26,6 +26,26 @@
             app:titleTextColor="?attr/colorOnSurface">
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_toolbar_search"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Search contacts"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="14dp"
+                android:text="Search"
+                android:textSize="12.5sp"
+                app:cornerRadius="19dp"
+                app:icon="@drawable/ic_search"
+                app:iconSize="16dp"
+                app:iconPadding="6dp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/date_filter_button"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
@@ -56,10 +76,17 @@
         app:layout_constraintTop_toBottomOf="@id/app_bar">
 
         <include
+            android:id="@+id/panel_calls"
+            layout="@layout/panel_calls"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <include
             android:id="@+id/panel_recordings"
             layout="@layout/panel_recordings"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
         <include
             android:id="@+id/panel_dashboard"

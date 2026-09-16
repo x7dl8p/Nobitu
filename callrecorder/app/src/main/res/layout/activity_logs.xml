@@ -46,7 +46,7 @@
         android:background="?attr/colorSurfaceContainer"
         android:padding="12dp"
         android:scrollbars="vertical"
-        app:layout_constraintBottom_toTopOf="@id/button_row"
+        app:layout_constraintBottom_toTopOf="@id/btn_load_all"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/text_summary">
@@ -60,6 +60,21 @@
             android:textIsSelectable="true"
             android:textSize="11sp" />
     </ScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_load_all"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_padding"
+        android:layout_marginTop="6dp"
+        android:text="Load full log"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:cornerRadius="100dp"
+        app:layout_constraintBottom_toTopOf="@id/button_row"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <LinearLayout
         android:id="@+id/button_row"

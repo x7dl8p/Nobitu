@@ -1,0 +1,461 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/margin_small"
+    android:paddingVertical="4dp">
+
+    <LinearLayout
+        android:id="@+id/key_grid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/key_1"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_2"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="ABC"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_3"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="3"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="DEF"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/key_4"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="4"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="GHI"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_5"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="5"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="JKL"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_6"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="6"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="MNO"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/key_7"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="7"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="PQRS"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_8"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="8"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="TUV"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_9"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="9"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="WXYZ"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/key_star"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="*"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_0"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="+"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/key_hash"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/dial_key_height"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dial_key"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="#"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp">
+
+        <FrameLayout
+            android:id="@+id/key_keyboard"
+            android:layout_width="@dimen/dial_key_height"
+            android:layout_height="@dimen/dial_key_height"
+            android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+            android:background="@drawable/bg_dial_key"
+            android:clickable="true"
+            android:contentDescription="Switch keyboard"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/icon_keyboard"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_keyboard"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/key_add_contact"
+            android:layout_width="@dimen/dial_key_height"
+            android:layout_height="@dimen/dial_key_height"
+            android:layout_marginHorizontal="4dp"
+            android:layout_marginVertical="3dp"
+            android:background="@drawable/bg_dial_key"
+            android:clickable="true"
+            android:contentDescription="Add contact"
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_person_add"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/key_call"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/dial_key_height"
+            android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_dial_call"
+            android:clickable="true"
+            android:contentDescription="Call"
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_phone"
+                app:tint="?attr/colorOnPrimary" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/key_backspace"
+            android:layout_width="@dimen/dial_key_height"
+            android:layout_height="@dimen/dial_key_height"
+            android:layout_marginHorizontal="4dp"
+                android:layout_marginVertical="3dp"
+            android:background="@drawable/bg_dial_key"
+            android:clickable="true"
+            android:contentDescription="Backspace"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/icon_backspace"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_backspace"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

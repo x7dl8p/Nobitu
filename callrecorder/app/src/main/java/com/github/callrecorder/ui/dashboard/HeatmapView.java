@@ -57,7 +57,7 @@ public class HeatmapView extends View {
 
     private void resolveColors() {
         emptyColor = MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.LTGRAY);
+                android.R.attr.colorBackground, Color.TRANSPARENT);
         accentColor = MaterialColors.getColor(this,
                 androidx.appcompat.R.attr.colorPrimary, Color.GREEN);
         labelColor = MaterialColors.getColor(this,
