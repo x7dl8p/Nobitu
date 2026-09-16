@@ -40,6 +40,12 @@
         <activity android:name=".ThemeActivity"
             android:exported="false" />
 
+        <activity android:name=".WhitelistActivity"
+            android:exported="false" />
+
+        <activity android:name=".LogsActivity"
+            android:exported="false" />
+
         <activity android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

@@ -8,6 +8,7 @@ import android.util.Log;
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 
 import com.github.callrecorder.util.ApplicationUtils;
+import com.github.callrecorder.util.LogStore;
 import com.github.callrecorder.util.ThemeHelper;
 import rikka.sui.Sui;
 
@@ -26,6 +27,7 @@ public class CallRecorderApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        LogStore.init(this);
         ThemeHelper.applyNightMode(ThemeHelper.isDarkMode(this));
         Log.d("CallRecorder", getClass().getSimpleName() + " onCreate | Process=" + ApplicationUtils.getProcessName());
     }

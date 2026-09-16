@@ -17,6 +17,7 @@ import java.util.Locale;
 import rikka.shizuku.Shizuku;
 import com.github.callrecorder.contact.ContactResolver;
 import com.github.callrecorder.shell.ShellManager;
+import com.github.callrecorder.util.LogStore;
 
 public class CallStateReceiver extends BroadcastReceiver {
     private static final String TAG = "CallStateReceiver";
@@ -36,12 +37,14 @@ public class CallStateReceiver extends BroadcastReceiver {
     }
 
     private static void toast(Context context, String message) {
+        LogStore.append(message);
         new Handler(Looper.getMainLooper()).post(() ->
                 Toast.makeText(context.getApplicationContext(), message, Toast.LENGTH_SHORT).show());
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        LogStore.init(context);
         String action = intent.getAction();
         if (action == null) return;
 
@@ -80,6 +83,7 @@ public class CallStateReceiver extends BroadcastReceiver {
     }
 
     private void notifyListener(String state, String number, String msg) {
+        LogStore.append(msg);
         if (stateListener != null) {
             stateListener.onCallStateChanged(state, number, msg);
         }

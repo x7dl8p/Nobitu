@@ -32,7 +32,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -49,9 +51,10 @@ import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
-import com.github.callrecorder.ui.ignorelist.IgnoreListAdapter;
 import com.github.callrecorder.shell.ShellManager;
+import com.github.callrecorder.ui.dashboard.HeatmapView;
 import com.github.callrecorder.util.ApplicationUtils;
+import com.github.callrecorder.util.LogStore;
 import com.github.callrecorder.util.ThemeHelper;
 
 @SuppressLint({"SetTextI18n", "MissingPermission"})
@@ -63,7 +66,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private static final int REQUEST_CODE_FOLDER = 300;
 
     private MainActivityBinding binding;
-    private static final StringBuilder activityLog = new StringBuilder();
     private String saveFolder = "/sdcard/CallRecordings";
     private SharedPreferences prefs;
 
@@ -75,9 +77,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingAdapter adapter;
     private String appliedThemeKey;
-
-    private final List<String> ignoreList = new ArrayList<>();
-    private IgnoreListAdapter ignoreAdapter;
 
     private final Shizuku.OnBinderReceivedListener BINDER_RECEIVED_LISTENER = () ->
             runOnUiThread(() -> {
@@ -134,8 +133,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         setupBottomNavigation();
         setupRecordingsPanel();
         setupDateFilter();
-        setupStatusPanel();
-        setupIgnorePanel();
+        setupDashboard();
         setupSettingsPanel();
 
         Shizuku.addBinderReceivedListenerSticky(BINDER_RECEIVED_LISTENER);
@@ -220,17 +218,14 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
     private void showTab(int itemId) {
         binding.panelRecordings.getRoot().setVisibility(itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
-        binding.panelStatus.getRoot().setVisibility(itemId == R.id.nav_status ? View.VISIBLE : View.GONE);
-        binding.panelIgnore.getRoot().setVisibility(itemId == R.id.nav_ignore_list ? View.VISIBLE : View.GONE);
+        binding.panelDashboard.getRoot().setVisibility(itemId == R.id.nav_dashboard ? View.VISIBLE : View.GONE);
         binding.panelSettings.getRoot().setVisibility(itemId == R.id.nav_settings ? View.VISIBLE : View.GONE);
 
         binding.dateFilterButton.setVisibility(
                 itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
 
-        if (itemId == R.id.nav_status) {
-            refreshStatusPanel();
-        } else if (itemId == R.id.nav_ignore_list) {
-            refreshIgnorePanel();
+        if (itemId == R.id.nav_dashboard) {
+            refreshDashboard();
         }
     }
 
@@ -260,20 +255,15 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         dialog.show(getSupportFragmentManager(), "PlayerBottomSheet");
     }
 
-    private void setupStatusPanel() {
-        binding.panelStatus.btnCopyLogs.setOnClickListener(v -> {
-            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("NobituLogs", getActivityLog()));
-                Toast.makeText(this, "Logs copied!", Toast.LENGTH_SHORT).show();
-            }
-        });
-        binding.panelStatus.btnClearLogs.setOnClickListener(v -> {
-            clearLogs();
-            binding.panelStatus.textLogs.setText("Logs cleared.");
-        });
-        binding.panelStatus.rowStatusFolder.setOnClickListener(v -> openSaveFolderInFileManager());
-        refreshStatusPanel();
+    private void setupDashboard() {
+        binding.panelDashboard.rowLogs.setOnClickListener(v ->
+                startActivity(new Intent(this, LogsActivity.class)));
+        binding.panelDashboard.heatmap.setOnDayClickListener((dayStart, count) ->
+                binding.panelDashboard.textHeatmapSelection.setText(
+                        HEATMAP_DATE.format(new Date(dayStart)) + " · "
+                                + count + (count == 1 ? " recording" : " recordings")));
+        binding.panelDashboard.rowStatusFolder.setOnClickListener(v -> openSaveFolderInFileManager());
+        refreshDashboard();
     }
 
     private void openSaveFolderInFileManager() {
@@ -300,89 +290,82 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
-    private void refreshStatusPanel() {
+    private void refreshDashboard() {
         if (binding == null) return;
 
         String deviceName = Build.MANUFACTURER.toUpperCase(Locale.US) + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
-        binding.panelStatus.textDeviceInfo.setText(deviceName);
+        binding.panelDashboard.textDeviceInfo.setText(deviceName);
 
-        binding.panelStatus.textLogs.setText(getActivityLog());
-        binding.panelStatus.textStatusFolder.setText(saveFolder);
+        binding.panelDashboard.textStatusFolder.setText(saveFolder);
         boolean enabled = prefs.getBoolean("recording_enabled", true);
-        binding.panelStatus.textRecordingStatus.setText(enabled ? "Enabled" : "Disabled");
+        binding.panelDashboard.textRecordingStatus.setText(enabled ? "Enabled" : "Disabled");
         int recordingColor = enabled ? 0xFF4CAF50 : 0xFFF44336;
-        binding.panelStatus.indicatorRecording.setBackgroundTintList(ColorStateList.valueOf(recordingColor));
+        binding.panelDashboard.indicatorRecording.setBackgroundTintList(ColorStateList.valueOf(recordingColor));
+
+        refreshHeatmap();
+        refreshLogsSummary();
         updateServiceStatus();
     }
 
-    private void setupIgnorePanel() {
-        binding.panelIgnore.recyclerIgnore.setLayoutManager(new LinearLayoutManager(this));
-        ignoreAdapter = new IgnoreListAdapter(ignoreList, number -> {
-            Set<String> s = prefs.getStringSet("ignored_numbers", new HashSet<>());
-            Set<String> newSet = new HashSet<>(s);
-            newSet.remove(number);
-            prefs.edit().putStringSet("ignored_numbers", newSet).apply();
+    private static final SimpleDateFormat HEATMAP_DATE =
+            new SimpleDateFormat("d MMM yyyy", Locale.US);
 
-            ignoreList.remove(number);
-            ignoreAdapter.notifyDataSetChanged();
-            updateIgnoreEmptyState();
-        });
-        binding.panelIgnore.recyclerIgnore.setAdapter(ignoreAdapter);
+    private void refreshHeatmap() {
+        Map<Long, Integer> perDay = new HashMap<>();
+        long totalBytes = 0;
+        long weekStart = HeatmapView.startOfDay(System.currentTimeMillis()) - 6L * 24 * 60 * 60 * 1000;
+        int thisWeek = 0;
 
-        binding.panelIgnore.fabAdd.setOnClickListener(v -> {
-            EditText input = new EditText(this);
-            input.setHint("e.g. +123456789");
-            input.setSingleLine(true);
+        for (RecordingItem item : allRecordings) {
+            long day = HeatmapView.startOfDay(item.getTimestampMs());
+            Integer current = perDay.get(day);
+            perDay.put(day, current == null ? 1 : current + 1);
+            totalBytes += item.getFile().length();
+            if (day >= weekStart) {
+                thisWeek++;
+            }
+        }
 
-            FrameLayout container = new FrameLayout(this);
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.leftMargin = (int) (24 * getResources().getDisplayMetrics().density);
-            params.rightMargin = (int) (24 * getResources().getDisplayMetrics().density);
-            params.topMargin = (int) (8 * getResources().getDisplayMetrics().density);
-            input.setLayoutParams(params);
-            container.addView(input);
+        binding.panelDashboard.heatmap.setData(perDay);
+        binding.panelDashboard.textHeatmapHint.setText("Last 17 weeks");
+        binding.panelDashboard.statTotal.setText(String.valueOf(allRecordings.size()));
+        binding.panelDashboard.statWeek.setText(String.valueOf(thisWeek));
+        binding.panelDashboard.statStorage.setText(formatSize(totalBytes));
 
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle("Add Ignored Number")
-                    .setMessage("Enter phone number to ignore from call recording:")
-                    .setView(container)
-                    .setPositiveButton("Add", (dialog, which) -> {
-                        String number = input.getText().toString().trim();
-                        if (!number.isEmpty()) {
-                            Set<String> s = prefs.getStringSet("ignored_numbers", new HashSet<>());
-                            Set<String> newSet = new HashSet<>(s);
-                            newSet.add(number);
-                            prefs.edit().putStringSet("ignored_numbers", newSet).apply();
-                            refreshIgnorePanel();
-                        }
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
-        });
-
-        refreshIgnorePanel();
+        long busiestDay = 0;
+        int busiestCount = 0;
+        for (Map.Entry<Long, Integer> entry : perDay.entrySet()) {
+            if (entry.getValue() > busiestCount) {
+                busiestCount = entry.getValue();
+                busiestDay = entry.getKey();
+            }
+        }
+        binding.panelDashboard.statStreak.setText(
+                busiestCount == 0 ? "-" : String.valueOf(busiestCount));
+        binding.panelDashboard.textHeatmapSelection.setText(busiestCount == 0
+                ? "No recordings yet"
+                : "Busiest: " + HEATMAP_DATE.format(new Date(busiestDay))
+                        + " · " + busiestCount + (busiestCount == 1 ? " recording" : " recordings"));
     }
 
-    private void refreshIgnorePanel() {
+    private void refreshLogsSummary() {
+        binding.panelDashboard.textLogsSummary.setText(String.format(Locale.US,
+                "%d entries · %.1f KB", LogStore.lineCount(), LogStore.sizeBytes() / 1024f));
+    }
+
+    private String formatSize(long bytes) {
+        if (bytes <= 0) return "0 MB";
+        if (bytes >= 1024L * 1024 * 1024) {
+            return String.format(Locale.US, "%.1f GB", bytes / (1024f * 1024 * 1024));
+        }
+        return String.format(Locale.US, "%.0f MB", bytes / (1024f * 1024));
+    }
+
+    private void refreshWhitelistCount() {
         if (binding == null) return;
-        ignoreList.clear();
-        Set<String> set = prefs.getStringSet("ignored_numbers", new HashSet<>());
-        ignoreList.addAll(set);
-        if (ignoreAdapter != null) {
-            ignoreAdapter.notifyDataSetChanged();
-        }
-        updateIgnoreEmptyState();
-    }
-
-    private void updateIgnoreEmptyState() {
-        if (ignoreList.isEmpty()) {
-            binding.panelIgnore.textEmpty.setVisibility(View.VISIBLE);
-            binding.panelIgnore.recyclerIgnore.setVisibility(View.GONE);
-        } else {
-            binding.panelIgnore.textEmpty.setVisibility(View.GONE);
-            binding.panelIgnore.recyclerIgnore.setVisibility(View.VISIBLE);
-        }
+        int count = prefs.getStringSet("ignored_numbers", new HashSet<>()).size();
+        binding.panelSettings.textWhitelistCount.setText(
+                count == 0 ? "No numbers excluded" : count + " number" + (count == 1 ? "" : "s") + " excluded");
     }
 
     private static final int NAV_HEIGHT_LABELLED_DP = 80;
@@ -404,7 +387,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.switchEnableRecording.setChecked(isEnabled);
         binding.panelSettings.switchEnableRecording.setOnCheckedChangeListener((buttonView, isChecked) -> {
             prefs.edit().putBoolean("recording_enabled", isChecked).apply();
-            refreshStatusPanel();
+            refreshDashboard();
         });
 
         String folder = prefs.getString("save_folder", "/sdcard/CallRecordings");
@@ -438,6 +421,16 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.switchAutoOutgoing.setChecked(prefs.getBoolean("auto_outgoing", true));
         binding.panelSettings.switchAutoOutgoing.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean("auto_outgoing", isChecked).apply());
+
+        binding.panelSettings.btnPermissions.setOnClickListener(v -> {
+            Intent intent = new Intent(this, PermissionsActivity.class);
+            intent.putExtra(PermissionsActivity.EXTRA_FROM_SETTINGS, true);
+            startActivity(intent);
+        });
+
+        binding.panelSettings.btnWhitelist.setOnClickListener(v ->
+                startActivity(new Intent(this, WhitelistActivity.class)));
+        refreshWhitelistCount();
 
         binding.panelSettings.textThemeColor.setText(ThemeHelper.describeTheme(this));
         binding.panelSettings.btnThemeColor.setOnClickListener(v ->
@@ -480,13 +473,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         if (binding != null) {
             int color = shizukuConnected ? 0xFF4CAF50 : 0xFFF44336;
-            binding.panelStatus.indicatorShizuku.setBackgroundTintList(ColorStateList.valueOf(color));
-            binding.panelStatus.textShizukuStatus.setText(shizukuConnected ? "Connected" : "Disconnected");
-            binding.panelStatus.textShizukuUid.setText(shizukuConnected ?
+            binding.panelDashboard.indicatorShizuku.setBackgroundTintList(ColorStateList.valueOf(color));
+            binding.panelDashboard.textShizukuStatus.setText(shizukuConnected ? "Connected" : "Disconnected");
+            binding.panelDashboard.textShizukuUid.setText(shizukuConnected ?
                     "Shell Context: Authorized (UID 2000 Privileged)" :
                     "Shell Context: Authorization Required");
-            binding.panelStatus.textLogs.setText(getActivityLog());
-        }
+            }
     }
 
     @Override
@@ -498,7 +490,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
         updateServiceStatus();
         loadRecordings();
-        refreshStatusPanel();
+        refreshDashboard();
+        refreshWhitelistCount();
     }
 
     @Override
@@ -531,6 +524,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 allRecordings.addAll(scanned);
                 binding.panelRecordings.progressLoading.setVisibility(View.GONE);
                 applyDateFilter();
+                refreshHeatmap();
             });
         });
     }
@@ -761,8 +755,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         runOnUiThread(() -> {
             uiLog(logMessage);
             if (binding != null) {
-                binding.panelStatus.textLogs.setText(getActivityLog());
-            }
+                    }
             if (state.equals("SAVED")) {
                 loadRecordings();
             }
@@ -803,7 +796,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
                 uiLog("Save folder set to: " + saveFolder);
                 loadRecordings();
-                refreshStatusPanel();
+                refreshDashboard();
 
                 if (saveFolder.contains("/")) {
                     binding.panelSettings.textSaveFolder.setText(saveFolder.substring(saveFolder.lastIndexOf("/") + 1));
@@ -815,24 +808,16 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     public void uiLog(String message) {
-        String ts = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
-        String line = "[" + ts + "] " + message + "\n";
-        activityLog.append(line);
+        LogStore.append(message);
         Log.d(TAG, message);
     }
 
     public static void uiLogStatic(String message) {
-        String ts = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date());
-        String line = "[" + ts + "] " + message + "\n";
-        activityLog.append(line);
+        LogStore.append(message);
         Log.d(TAG, message);
     }
 
     public String getActivityLog() {
-        return activityLog.toString();
-    }
-
-    public void clearLogs() {
-        activityLog.setLength(0);
+        return LogStore.read();
     }
 }

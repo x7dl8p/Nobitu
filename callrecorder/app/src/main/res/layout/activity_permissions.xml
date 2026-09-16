@@ -36,7 +36,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="Tap each item to grant access one at a time."
+        android:text="Tap Allow to grant everything one after another, or tap a single item to set it again."
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
         app:layout_constraintEnd_toEndOf="parent"
@@ -59,6 +59,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+
             <include
                 android:id="@+id/row_shizuku"
                 layout="@layout/item_permission_row" />
@@ -78,6 +79,12 @@
             <include
                 android:id="@+id/row_call_log"
                 layout="@layout/item_permission_row" />
+
+
+            <include
+                android:id="@+id/row_notifications"
+                layout="@layout/item_permission_row" />
+
 
             <include
                 android:id="@+id/row_storage"
@@ -111,8 +118,7 @@
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
-            android:enabled="false"
-            android:text="Continue"
+            android:text="Allow"
             app:cornerRadius="28dp" />
     </LinearLayout>
 
