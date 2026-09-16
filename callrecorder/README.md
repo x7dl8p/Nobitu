@@ -1,66 +1,57 @@
-# Nobitu — Rootless Call Recorder for Android 14+
+# Nobitu
 
-**Nobitu** is a lightweight, material-designed, rootless two-way call recording utility for Android 14+ powered by **Shizuku**.
+A dialer for Android that records both sides of the call.
 
----
+Not one side. Not a muffled speakerphone capture of the person in front of you. Both voices, at full clarity, straight off the audio path, written to a `.wav` you own. No root required. Nobitu leans on Shizuku for shell level privileges and gets what a rooted app gets, without touching your boot image or tripping Play Integrity.
 
-## 📱 Features
+And it does it quietly. Nobitu is your phone app. You place calls from it, you search contacts in it, you check your history in it. The recording happens underneath, with nothing on screen announcing itself to the person sitting next to you.
 
-- **Rootless Two-Way Recording**: Uses Shizuku shell privileges to record high-clarity voice calls via low-level PCM audio capture.
-- **Automatic Call Detection**: Detects incoming and outgoing calls, starts recording when offhook, and automatically stops and saves when idle.
-- **Material 3 Design**: Clean, modern interface with 10 pastel color themes (Default: **Kotatsu Blue `#0059C8`**).
-- **Contact Name Resolution**: Automatically names recording files using caller names from your contacts.
-- **Configurable Naming Patterns**: Flexible template placeholders (`{date}`, `{direction}`, `{phone_number}`, `{name}`).
-- **Ignore List**: Exclude specific phone numbers from automatic recording.
-- **System Player & File Integration**: Tap any recording to play using your system's audio player or share via standard Android share sheets.
-- **Zero Bloat & Lightweight**: Non-intrusive notification on recording save without annoying toasts or forced in-app audio player clutter.
+<img src="public/screenshots/dashboard.png" width="260" alt="Dashboard"> <img src="public/screenshots/dialpad.png" width="260" alt="Dialpad"> <img src="public/screenshots/recordings.png" width="260" alt="Recordings">
 
----
+## What you get
 
-## 🏗️ Architecture & Documentation
+- **Both sides, every call.** Incoming and outgoing, automatic, no button to remember.
+- **A real dialer.** Deduplicated call history, pinned people, a search page that matches names and numbers together, an A to Z rail, and a dialpad that suggests as you type.
+- **Nothing you did not have.** Missed, rejected, blocked and unanswered calls are deleted after the fact, so the list only holds conversations that actually happened.
+- **Your contacts, nobody else's.** Names come from your address book only. Numbers you never saved stay numbers, not whatever a caller ID service decided to call them.
+- **Dual SIM aware.** Calls route through Telecom, so your system default SIM is respected.
+- **Logs that survive.** Written to disk, so you can see what happened while the app was closed.
+- **Material 3 throughout,** ten themes, light and dark.
 
-For in-depth details on the recording engine, Shizuku binder shell process, call state hooks, guardrails ("what NOT to touch"), and SharedPreferences schemas:
+Full breakdown with screenshots: [FEATURES.md](FEATURES.md)
 
-👉 **Read [ARCHITECTURE.md](file:///home/x7dl8p/working-space/callrecorder/ARCHITECTURE.md)**
+## Setup
 
----
+1. Install [Shizuku](https://shizuku.rikka.app/download/) and start the service over wireless debugging or ADB.
+2. Install the APK from [Releases](https://github.com/x7dl8p/Nobitu/releases).
+3. Open Nobitu, run through the permissions screen, and authorize Shizuku when it asks.
+4. Call someone. The file lands in `/sdcard/CallRecordings/`.
 
-## 🚀 Quick Setup Guide
+On Xiaomi and other aggressive OEMs, grant autostart and turn off battery optimisation for Nobitu. Without them the system freezes the process and calls go unrecorded.
 
-1. **Install Shizuku**:
-   - Download and install [Shizuku](https://shizuku.rikka.app/download/).
-   - Start Shizuku service via Wireless Debugging (Android 11+) or ADB command on boot.
-2. **Install Nobitu**:
-   - Install `app-debug.apk`.
-   - Open Nobitu and accept terms on the initial agreement screen.
-   - Grant required permissions (Audio, Phone State, Contacts, Call Log, Notifications, and Shizuku authorization).
-3. **Start Calling**:
-   - Nobitu will automatically record your phone calls and save `.wav` files into `/sdcard/CallRecordings/`.
-
----
-
-## 🛠️ Building & Installing from Source
+## Build
 
 ```bash
-# Clone the repository
-git clone https://github.com/callrecorder/Nobitu.git
+git clone https://github.com/x7dl8p/Nobitu.git
 cd Nobitu
-
-# Build debug APK
 ./gradlew assembleDebug
-
-# Install on connected device
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Or use the automated deployment script:
-```bash
-chmod +x build_and_install.sh
-./build_and_install.sh
-```
+Release builds need a `keystore.properties` at the project root pointing at your own signing key.
 
----
+## Where this is going
 
-## 📄 License
+- **Default dialer role.** Becoming the system phone app means Telecom binds directly to Nobitu for every call, which removes the last reason a call can be missed on a hostile OEM.
+- **Full screen incoming call screen** that draws over the lock screen and over other apps, with a real answer and decline control rather than the system shade.
+- **Themed in call screen** with mute, speaker, hold, keypad and a live recording indicator.
+- **Heads up call notification** with answer and decline actions for when the phone is already unlocked and in use.
+- **Caller identification** drawn from your own contacts and call history before any network lookup.
 
-Licensed under the MIT License.
+## Legal
+
+Call recording law differs by country and by state. Some places require both parties to consent, some require one, some ban it outright. Knowing which applies to you is your responsibility, not this app's.
+
+## License
+
+MIT

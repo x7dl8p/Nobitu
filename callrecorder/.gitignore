@@ -18,3 +18,5 @@ local.properties
 
 keystore.properties
 *.jks
+build_and_install.sh
+DEV_WORKFLOW.md
