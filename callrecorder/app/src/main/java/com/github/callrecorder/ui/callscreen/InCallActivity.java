@@ -1,0 +1,316 @@
+package com.github.callrecorder.ui.callscreen;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.telecom.Call;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.Locale;
+
+import com.github.callrecorder.R;
+import com.github.callrecorder.databinding.ActivityInCallBinding;
+import com.github.callrecorder.telecom.CallManager;
+import com.github.callrecorder.util.DialerRoleHelper;
+import com.github.callrecorder.util.ThemeHelper;
+import com.google.android.material.color.MaterialColors;
+
+@SuppressLint("SetTextI18n")
+public class InCallActivity extends AppCompatActivity implements CallManager.Listener {
+
+    public static final String ACTION_ANSWER = "com.github.callrecorder.ANSWER";
+    public static final String ACTION_DECLINE = "com.github.callrecorder.DECLINE";
+
+    private static final String EXTRA_NAME = "name";
+    private static final String EXTRA_NUMBER = "number";
+
+    private static InCallActivity current;
+
+    private ActivityInCallBinding binding;
+    private boolean muted;
+    private boolean speakerOn;
+    private boolean onHold;
+    private boolean timerRunning;
+
+    public static Intent intent(Context context, String name, String number) {
+        return new Intent(context, InCallActivity.class)
+                .putExtra(EXTRA_NAME, name)
+                .putExtra(EXTRA_NUMBER, number)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applyTheme(this);
+        super.onCreate(savedInstanceState);
+        showOverLockScreen();
+
+        binding = ActivityInCallBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        String name = getIntent().getStringExtra(EXTRA_NAME);
+        String number = getIntent().getStringExtra(EXTRA_NUMBER);
+        binding.textName.setText(name == null || name.isEmpty() ? "Unknown" : name);
+        binding.textNumber.setText(number == null ? "" : number);
+        binding.textAvatar.setText(initial(name));
+
+        binding.btnAnswer.setOnClickListener(v -> CallManager.answer());
+        binding.btnDecline.setOnClickListener(v -> CallManager.reject());
+        setUpControls();
+
+        if (ACTION_ANSWER.equals(getIntent().getAction())) {
+            CallManager.answer();
+        } else if (ACTION_DECLINE.equals(getIntent().getAction())) {
+            CallManager.reject();
+        }
+    }
+
+    public static void closeIfOpen() {
+        InCallActivity activity = current;
+        if (activity != null) {
+            activity.runOnUiThread(activity::finishAndRemoveTask);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        current = this;
+        CallManager.setListener(this);
+        onCallsChanged();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        CallManager.clearListener(this);
+    }
+
+    @Override
+    public void onCallsChanged() {
+        runOnUiThread(this::render);
+    }
+
+    private void render() {
+        Call call = CallManager.primary();
+        if (call == null) {
+            if (!CallManager.hasCalls() && !DialerRoleHelper.isDefaultDialer(this)) {
+                Toast.makeText(this, "Nobitu is not the default phone app", Toast.LENGTH_LONG).show();
+            }
+            finishAndRemoveTask();
+            return;
+        }
+
+        renderIdentity(call);
+
+        switch (call.getState()) {
+            case Call.STATE_RINGING:
+                binding.textState.setText("Incoming call");
+                break;
+            case Call.STATE_DIALING:
+            case Call.STATE_CONNECTING:
+                binding.textState.setText("Calling");
+                showActiveUi();
+                break;
+            case Call.STATE_HOLDING:
+                binding.textState.setText("On hold");
+                showActiveUi();
+                break;
+            case Call.STATE_ACTIVE:
+                binding.textState.setText(CallManager.isConference(call) ? "Conference" : "On call");
+                showActiveUi();
+                startTimer();
+                break;
+            case Call.STATE_DISCONNECTED:
+                finishAndRemoveTask();
+                return;
+            default:
+                break;
+        }
+
+        renderSecondCall();
+    }
+
+    private void renderIdentity(Call call) {
+        if (!CallManager.isConference(call)) {
+            return;
+        }
+        int people = CallManager.conferenceSize();
+        binding.textName.setText("Conference call");
+        binding.textNumber.setText(people > 0 ? people + " people" : "Merged calls");
+        binding.textAvatar.setText("C");
+    }
+
+    private void renderSecondCall() {
+        boolean second = CallManager.secondary() != null;
+        binding.rowSecondCall.setVisibility(second ? View.VISIBLE : View.GONE);
+
+        boolean canSwap = CallManager.canSwap();
+        binding.btnSwap.setVisibility(canSwap ? View.VISIBLE : View.GONE);
+        binding.btnMerge.setEnabled(CallManager.canMerge());
+
+        // AOSP shows either swap or hold, never both.
+        boolean showHold = !canSwap && CallManager.canHold();
+        binding.controlHold.setEnabled(showHold);
+        binding.controlHold.setAlpha(showHold ? 1f : 0.4f);
+
+        if (second) {
+            binding.textSecondCall.setText(
+                    CallManager.canMerge() ? "Second call" : "Second call on hold");
+        }
+    }
+
+    private void showActiveUi() {
+        binding.groupDecline.setVisibility(View.GONE);
+        binding.labelAnswer.setText("End");
+        binding.btnAnswer.setBackgroundTintList(
+                ColorStateList.valueOf(getColor(R.color.status_disconnected)));
+        binding.btnAnswer.setOnClickListener(v -> CallManager.hangUp());
+        binding.callControls.setVisibility(View.VISIBLE);
+        binding.textRecording.setVisibility(View.VISIBLE);
+    }
+
+    private void startTimer() {
+        if (timerRunning) {
+            return;
+        }
+        timerRunning = true;
+        binding.timer.setBase(SystemClock.elapsedRealtime());
+        binding.timer.start();
+        binding.timer.setVisibility(View.VISIBLE);
+    }
+
+    private void setUpControls() {
+        binding.controlMute.setOnClickListener(v -> {
+            muted = !muted;
+            CallManager.setMuted(muted);
+            setActive(binding.controlMute, binding.iconControlMute, muted);
+            binding.labelControlMute.setText(muted ? "Unmute" : "Mute");
+        });
+
+        binding.controlSpeaker.setOnClickListener(v -> {
+            speakerOn = !speakerOn;
+            CallManager.setSpeaker(speakerOn);
+            setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn);
+        });
+
+        binding.controlHold.setOnClickListener(v -> {
+            onHold = !onHold;
+            CallManager.setHold(onHold);
+            setActive(binding.controlHold, binding.iconControlHold, onHold);
+            binding.labelControlHold.setText(onHold ? "Resume" : "Hold");
+        });
+
+        binding.controlKeypad.setOnClickListener(v -> toggleKeypad());
+        binding.controlAdd.setOnClickListener(v -> startActivity(
+                new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        binding.controlRecord.setOnClickListener(v ->
+                Toast.makeText(this, "Recording runs automatically", Toast.LENGTH_SHORT).show());
+
+        binding.btnMerge.setOnClickListener(v -> CallManager.merge());
+        binding.btnSwap.setOnClickListener(v -> CallManager.swap());
+
+        setUpKeypad();
+    }
+
+    private void setActive(View button, ImageView icon, boolean active) {
+        int background = active
+                ? MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary)
+                : MaterialColors.getColor(button,
+                        com.google.android.material.R.attr.colorSurfaceContainerHigh);
+        int foreground = active
+                ? MaterialColors.getColor(button, com.google.android.material.R.attr.colorOnPrimary)
+                : MaterialColors.getColor(button, com.google.android.material.R.attr.colorOnSurface);
+        button.setBackgroundTintList(ColorStateList.valueOf(background));
+        icon.setImageTintList(ColorStateList.valueOf(foreground));
+    }
+
+    private void toggleKeypad() {
+        setKeypadVisible(binding.keypad.getRoot().getVisibility() != View.VISIBLE);
+    }
+
+    private void setKeypadVisible(boolean visible) {
+        binding.keypad.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
+        binding.rowDtmf.setVisibility(visible ? View.VISIBLE : View.GONE);
+        binding.avatar.setVisibility(visible ? View.GONE : View.VISIBLE);
+        setActive(binding.controlKeypad, binding.iconControlKeypad, visible);
+    }
+
+    private void setUpKeypad() {
+        binding.keypad.actionRow.setVisibility(View.GONE);
+        binding.textDtmf.setText("");
+        binding.btnCloseKeypad.setOnClickListener(v -> setKeypadVisible(false));
+
+        bindDigit(binding.keypad.key1, '1');
+        bindDigit(binding.keypad.key2, '2');
+        bindDigit(binding.keypad.key3, '3');
+        bindDigit(binding.keypad.key4, '4');
+        bindDigit(binding.keypad.key5, '5');
+        bindDigit(binding.keypad.key6, '6');
+        bindDigit(binding.keypad.key7, '7');
+        bindDigit(binding.keypad.key8, '8');
+        bindDigit(binding.keypad.key9, '9');
+        bindDigit(binding.keypad.key0, '0');
+        bindDigit(binding.keypad.keyStar, '*');
+        bindDigit(binding.keypad.keyHash, '#');
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void bindDigit(View key, char digit) {
+        key.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    CallManager.startDtmf(digit);
+                    binding.textDtmf.setText(binding.textDtmf.getText().toString() + digit);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    CallManager.stopDtmf();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+    }
+
+
+    private void showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private static String initial(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return "?";
+        }
+        return name.trim().substring(0, 1).toUpperCase(Locale.US);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (current == this) {
+            current = null;
+        }
+        CallManager.clearListener(this);
+        CallScreenNotifier.cancel(this);
+    }
+}

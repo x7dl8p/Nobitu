@@ -24,6 +24,7 @@ import com.github.callrecorder.databinding.ActivityPermissionsBinding;
 import com.github.callrecorder.databinding.ItemPermissionRowBinding;
 import com.github.callrecorder.util.AutoStartHelper;
 import com.github.callrecorder.util.BatteryOptimizationHelper;
+import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
 
 import rikka.shizuku.Shizuku;
@@ -71,6 +72,12 @@ public class PermissionsActivity extends AppCompatActivity {
         setupRow(binding.rowStorage, "Storage", "Browse saved recordings without Shizuku");
         setupRow(binding.rowBattery, "Battery optimization", "Keep listener alive in background");
         setupRow(binding.rowAutostart, "Autostart", "Allow launching in background (OEM setting)");
+        setupRow(binding.rowOverlay, "Display over other apps",
+                "Lets the call screen open over whatever you are using");
+        setupRow(binding.rowFullScreen, "Full screen call alerts",
+                "Lets the call screen take over the lock screen");
+        setupRow(binding.rowDefaultDialer, "Default phone app",
+                "Required for the Nobitu call screen, merge and hold");
         setupRow(binding.rowFolder, "Save folder", "Choose where recordings are stored");
 
         buildSteps();
@@ -101,6 +108,9 @@ public class PermissionsActivity extends AppCompatActivity {
         }
         steps.add(permissionStep(storagePermission(), REQ_STORAGE));
         steps.add(step(this::isBatteryOk, () -> BatteryOptimizationHelper.requestBypass(this)));
+        steps.add(step(this::isOverlayOk, this::requestOverlay));
+        steps.add(step(this::isFullScreenOk, this::requestFullScreen));
+        steps.add(step(this::isDefaultDialerOk, () -> DialerRoleHelper.request(this)));
         steps.add(step(this::isFolderOk, this::pickFolder));
     }
 
@@ -120,6 +130,36 @@ public class PermissionsActivity extends AppCompatActivity {
                 action.run();
             }
         };
+    }
+
+    private boolean isOverlayOk() {
+        return android.provider.Settings.canDrawOverlays(this);
+    }
+
+    private void requestOverlay() {
+        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + getPackageName())));
+    }
+
+    private boolean isFullScreenOk() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return true;
+        }
+        android.app.NotificationManager manager =
+                getSystemService(android.app.NotificationManager.class);
+        return manager != null && manager.canUseFullScreenIntent();
+    }
+
+    private void requestFullScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivity(new Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    private boolean isDefaultDialerOk() {
+        return DialerRoleHelper.isDefaultDialer(this);
     }
 
     private Step permissionStep(String permission, int requestCode) {
@@ -145,6 +185,9 @@ public class PermissionsActivity extends AppCompatActivity {
             prefs.edit().putBoolean("autostart_visited", true).apply();
             AutoStartHelper.open(this);
         });
+        binding.rowOverlay.getRoot().setOnClickListener(v -> requestOverlay());
+        binding.rowFullScreen.getRoot().setOnClickListener(v -> requestFullScreen());
+        binding.rowDefaultDialer.getRoot().setOnClickListener(v -> DialerRoleHelper.request(this));
         binding.rowFolder.getRoot().setOnClickListener(v -> pickFolder());
     }
 
@@ -238,6 +281,9 @@ public class PermissionsActivity extends AppCompatActivity {
                 AutoStartHelper.hasAutoStartSettings(this) ? View.VISIBLE : View.GONE);
 
         boolean folderOk = isFolderOk();
+        setIndicator(binding.rowOverlay, isOverlayOk());
+        setIndicator(binding.rowFullScreen, isFullScreenOk());
+        setIndicator(binding.rowDefaultDialer, isDefaultDialerOk());
         setIndicator(binding.rowFolder, folderOk);
         String folder = prefs.getString("save_folder", "Tap to choose folder");
         binding.rowFolder.textSubtitle.setText(folderOk ? folder : "Tap to choose folder");

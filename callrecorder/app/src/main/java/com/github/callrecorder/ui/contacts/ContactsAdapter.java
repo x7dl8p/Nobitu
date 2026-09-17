@@ -111,7 +111,6 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         b.textName.setText(contact.getName());
         b.textNumber.setText(contact.getNumber());
-        b.iconPinned.setVisibility(contact.isPinned() ? View.VISIBLE : View.GONE);
 
         String name = contact.getName();
         String initial = name == null || name.trim().isEmpty()
@@ -120,7 +119,7 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         b.textAvatar.setText(initial);
 
         b.getRoot().setOnClickListener(v -> listener.onOpenRecordings(contact));
-        b.btnMore.setOnClickListener(v -> showMenu(v, contact));
+        b.btnCall.setOnClickListener(v -> listener.onCall(contact));
         b.getRoot().setOnLongClickListener(v -> {
             showMenu(v, contact);
             return true;

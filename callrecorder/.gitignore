@@ -15,7 +15,6 @@
 local.properties
 /.idea
 *.apk
-
 keystore.properties
 *.jks
 build_and_install.sh

@@ -27,6 +27,19 @@ public class CallStateReceiver extends BroadcastReceiver {
     
     private static String savedNumber = "Unknown";
     private static boolean isRecordingActive = false;
+    private static String lastHandledState = "";
+    private static long lastHandledAt = 0L;
+
+    private static synchronized boolean isDuplicate(String state, String number) {
+        String key = state + "|" + (number == null ? "" : number);
+        long now = System.currentTimeMillis();
+        if (key.equals(lastHandledState) && now - lastHandledAt < 3000) {
+            return true;
+        }
+        lastHandledState = key;
+        lastHandledAt = now;
+        return false;
+    }
 
     public interface CallStateListener {
         void onCallStateChanged(String state, String number, String logMessage);
@@ -71,6 +84,11 @@ public class CallStateReceiver extends BroadcastReceiver {
             }
 
             Log.d(TAG, "Phone state changed: " + stateStr + " | incomingNumber: " + incomingNumber);
+
+            if (isDuplicate(stateStr, savedNumber)) {
+                Log.d(TAG, "Duplicate broadcast ignored: " + stateStr);
+                return;
+            }
 
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(stateStr)) {
                 isOutgoingCall = false;
@@ -144,10 +162,16 @@ public class CallStateReceiver extends BroadcastReceiver {
                     }
                 } else {
                     RecordingService.stop(context);
-                    toast(context, "Recording failed");
+                    toast(context, "Recording failed: " + result);
                     if (stateListener != null) {
                         stateListener.onCallStateChanged("ERROR", savedNumber, "Failed to start: " + result);
                     }
+                }
+            } else {
+                toast(context, "Shizuku is not running, cannot record");
+                if (stateListener != null) {
+                    stateListener.onCallStateChanged("ERROR", savedNumber,
+                            "Shizuku unavailable, recording skipped");
                 }
             }
         } catch (Exception e) {

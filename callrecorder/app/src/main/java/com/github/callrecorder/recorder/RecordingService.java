@@ -22,9 +22,10 @@ public class RecordingService extends Service {
 
     private static final String TAG = "RecordingService";
     private static final String CHANNEL_ID = "call_recording_active";
-    private static final int NOTIF_ID = 2001;
+    private static final int NOTIF_ID = 2002;
 
     private static final String EXTRA_CALLER = "caller";
+    private static final String ACTION_STOP = "com.github.callrecorder.STOP_RECORDING_SERVICE";
 
     public static void start(Context context, String caller) {
         try {
@@ -42,9 +43,18 @@ public class RecordingService extends Service {
 
     public static void stop(Context context) {
         try {
-            context.stopService(new Intent(context, RecordingService.class));
+            Intent intent = new Intent(context, RecordingService.class).setAction(ACTION_STOP);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
         } catch (Exception e) {
             Log.e(TAG, "Could not stop foreground service", e);
+            try {
+                context.stopService(new Intent(context, RecordingService.class));
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -52,17 +62,31 @@ public class RecordingService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String caller = intent != null ? intent.getStringExtra(EXTRA_CALLER) : null;
         Notification notification = buildNotification(caller);
+
+        boolean promoted = promote(notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                || promote(notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+                || promote(notification, 0);
+
+        if (!promoted || (intent != null && ACTION_STOP.equals(intent.getAction()))) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        return START_STICKY;
+    }
+
+    private boolean promote(Notification notification, int type) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type != 0) {
+                startForeground(NOTIF_ID, notification, type);
             } else {
                 startForeground(NOTIF_ID, notification);
             }
+            return true;
         } catch (Exception e) {
-            Log.e(TAG, "startForeground failed", e);
-            stopSelf();
+            Log.e(TAG, "startForeground failed for type " + type, e);
+            return false;
         }
-        return START_STICKY;
     }
 
     private Notification buildNotification(@Nullable String caller) {

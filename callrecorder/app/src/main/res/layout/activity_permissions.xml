@@ -99,6 +99,18 @@
                 layout="@layout/item_permission_row" />
 
             <include
+                android:id="@+id/row_overlay"
+                layout="@layout/item_permission_row" />
+
+            <include
+                android:id="@+id/row_full_screen"
+                layout="@layout/item_permission_row" />
+
+            <include
+                android:id="@+id/row_default_dialer"
+                layout="@layout/item_permission_row" />
+
+            <include
                 android:id="@+id/row_folder"
                 layout="@layout/item_permission_row" />
         </LinearLayout>

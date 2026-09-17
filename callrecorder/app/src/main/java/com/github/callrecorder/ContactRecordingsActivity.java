@@ -85,6 +85,11 @@ public class ContactRecordingsActivity extends AppCompatActivity {
                 .getString("save_folder", "/sdcard/CallRecordings");
         String key = CallPeopleRepository.normalize(number);
 
+        if (items.isEmpty()) {
+            binding.progressLoading.setVisibility(View.VISIBLE);
+            binding.textEmpty.setVisibility(View.GONE);
+        }
+
         ioExecutor.execute(() -> {
             List<RecordingItem> found = scan(folder, key);
             runOnUiThread(() -> {
@@ -93,6 +98,7 @@ public class ContactRecordingsActivity extends AppCompatActivity {
                 items.addAll(found);
                 adapter.notifyDataSetChanged();
 
+                binding.progressLoading.setVisibility(View.GONE);
                 boolean empty = items.isEmpty();
                 binding.textEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
                 binding.recyclerRecordings.setVisibility(empty ? View.GONE : View.VISIBLE);

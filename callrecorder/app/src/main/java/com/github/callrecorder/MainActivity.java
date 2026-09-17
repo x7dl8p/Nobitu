@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -46,6 +47,7 @@ import java.util.regex.Pattern;
 import rikka.shizuku.Shizuku;
 import com.github.callrecorder.contact.ContactResolver;
 import com.github.callrecorder.databinding.DialogAboutBinding;
+import com.github.callrecorder.databinding.ItemTopContactBinding;
 import com.github.callrecorder.databinding.MainActivityBinding;
 import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.recorder.RecordingNotificationManager;
@@ -54,7 +56,10 @@ import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.shell.ShellManager;
+import com.github.callrecorder.ui.calls.CallPeopleCache;
 import com.github.callrecorder.ui.calls.CallPeopleRepository;
+import com.github.callrecorder.ui.calls.TopContact;
+import com.github.callrecorder.ui.calls.TopContactsRepository;
 import com.github.callrecorder.ui.calls.CallPerson;
 import com.github.callrecorder.ui.calls.CallsAdapter;
 import com.github.callrecorder.ui.calls.PinStore;
@@ -62,6 +67,7 @@ import com.github.callrecorder.ui.dashboard.HeatmapView;
 import com.github.callrecorder.util.ApplicationUtils;
 import com.github.callrecorder.util.LogStore;
 import com.github.callrecorder.util.CallPlacer;
+import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
 
 @SuppressLint({"SetTextI18n", "MissingPermission"})
@@ -82,6 +88,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private Long rangeFrom;
     private Long rangeTo;
     private final java.util.concurrent.ExecutorService ioExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService statsExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingAdapter adapter;
     private String appliedThemeKey;
@@ -267,6 +275,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void setupCallsPanel() {
+        seedCallPeopleFromDisk();
         binding.panelCalls.recyclerCalls.setLayoutManager(new LinearLayoutManager(this));
         callsAdapter = new CallsAdapter(callPeople, new CallsAdapter.Listener() {
             @Override
@@ -347,6 +356,17 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         });
     }
 
+    private void seedCallPeopleFromDisk() {
+        if (!CALL_PEOPLE_CACHE.isEmpty()) {
+            return;
+        }
+        List<CallPerson> cached = CallPeopleCache.read(this);
+        if (!cached.isEmpty()) {
+            CALL_PEOPLE_CACHE.addAll(
+                    CallPeopleRepository.applyPinning(cached, pinStore.getOrder()));
+        }
+    }
+
     private void loadCallPeople() {
         if (binding == null) return;
         if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
@@ -379,6 +399,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 binding.panelCalls.emptyCalls.setVisibility(empty ? View.VISIBLE : View.GONE);
                 binding.panelCalls.recyclerCalls.setVisibility(empty ? View.GONE : View.VISIBLE);
             });
+            CallPeopleCache.write(this, CallPeopleRepository.applyPinning(people, pinStore.getOrder()));
         });
     }
 
@@ -389,6 +410,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         callPeople.addAll(reordered);
         callsAdapter.notifyDataSetChanged();
     }
+
+
 
     private void placeCall(String number) {
         if (number == null || number.trim().isEmpty()) return;
@@ -439,13 +462,10 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void setupDashboard() {
-        binding.panelDashboard.rowLogs.setOnClickListener(v ->
-                startActivity(new Intent(this, LogsActivity.class)));
         binding.panelDashboard.heatmap.setOnDayClickListener((dayStart, count) ->
                 binding.panelDashboard.textHeatmapSelection.setText(
                         HEATMAP_DATE.format(new Date(dayStart)) + " · "
                                 + count + (count == 1 ? " recording" : " recordings")));
-        binding.panelDashboard.rowStatusFolder.setOnClickListener(v -> openSaveFolderInFileManager());
         refreshDashboard();
     }
 
@@ -473,19 +493,109 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
+    private static final int TOP_CONTACTS_PAGE = 10;
+
+    private final List<TopContact> topContacts = new ArrayList<>();
+    private int topContactsShown = TOP_CONTACTS_PAGE;
+    private TopContactsRepository.Sort topSort = TopContactsRepository.Sort.CALLS;
+    private TopContactsRepository.Sort loadedTopSort;
+
+    private void refreshTopContacts() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
+            return;
+        }
+        binding.panelDashboard.btnTopSort.setOnClickListener(this::showTopSortMenu);
+        binding.panelDashboard.btnTopMore.setOnClickListener(v -> {
+            topContactsShown += TOP_CONTACTS_PAGE;
+            renderTopContacts();
+        });
+
+        if (loadedTopSort == topSort && !topContacts.isEmpty()) {
+            renderTopContacts();
+            return;
+        }
+
+        // Own thread: this scan must never queue in front of the Calls or Recordings load.
+        statsExecutor.execute(() -> {
+            List<TopContact> loaded = TopContactsRepository.load(this, topSort);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                topContacts.clear();
+                topContacts.addAll(loaded);
+                loadedTopSort = topSort;
+                renderTopContacts();
+            });
+        });
+    }
+
+    private void showTopSortMenu(View anchor) {
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
+        menu.getMenu().add(0, 0, 0, "Most calls");
+        menu.getMenu().add(0, 1, 1, "Longest duration");
+        menu.setOnMenuItemClickListener(item -> {
+            TopContactsRepository.Sort chosen = item.getItemId() == 1
+                    ? TopContactsRepository.Sort.DURATION
+                    : TopContactsRepository.Sort.CALLS;
+            if (chosen != topSort) {
+                topSort = chosen;
+                topContactsShown = TOP_CONTACTS_PAGE;
+                refreshTopContacts();
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void renderTopContacts() {
+        LinearLayout container = binding.panelDashboard.containerTopContacts;
+        container.removeAllViews();
+
+        int count = Math.min(topContactsShown, topContacts.size());
+        for (int i = 0; i < count; i++) {
+            TopContact person = topContacts.get(i);
+            ItemTopContactBinding row = ItemTopContactBinding.inflate(
+                    getLayoutInflater(), container, false);
+
+            String display = person.getDisplayName();
+            row.textName.setText(display);
+            row.textAvatar.setText(display.isEmpty()
+                    ? "?" : display.substring(0, 1).toUpperCase(Locale.US));
+            row.textValue.setText(topSort == TopContactsRepository.Sort.CALLS
+                    ? person.getCallCount() + " calls"
+                    : formatDuration(person.getTotalSeconds()));
+
+            row.getRoot().setOnClickListener(v -> {
+                Intent intent = new Intent(this, ContactRecordingsActivity.class);
+                intent.putExtra(ContactRecordingsActivity.EXTRA_NUMBER, person.getNumber());
+                intent.putExtra(ContactRecordingsActivity.EXTRA_NAME, display);
+                startActivity(intent);
+            });
+            container.addView(row.getRoot());
+        }
+
+        binding.panelDashboard.btnTopMore.setVisibility(
+                topContacts.size() > count ? View.VISIBLE : View.GONE);
+    }
+
+    private static String formatDuration(long seconds) {
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        if (hours > 0) {
+            return hours + "h " + minutes + "m";
+        }
+        return minutes > 0 ? minutes + "m" : seconds + "s";
+    }
+
     private void refreshDashboard() {
         if (binding == null) return;
 
         String deviceName = Build.MANUFACTURER.toUpperCase(Locale.US) + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
-        binding.panelDashboard.textDeviceInfo.setText(deviceName);
 
-        binding.panelDashboard.textStatusFolder.setText(saveFolder);
         boolean enabled = prefs.getBoolean("recording_enabled", true);
-        binding.panelDashboard.textRecordingStatus.setText(enabled ? "Enabled" : "Disabled");
         int recordingColor = enabled ? 0xFF4CAF50 : 0xFFF44336;
-        binding.panelDashboard.indicatorRecording.setBackgroundTintList(ColorStateList.valueOf(recordingColor));
 
         refreshHeatmap();
+        refreshTopContacts();
         refreshLogsSummary();
         updateServiceStatus();
     }
@@ -532,8 +642,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void refreshLogsSummary() {
-        binding.panelDashboard.textLogsSummary.setText(String.format(Locale.US,
-                "%d entries · %.1f KB", LogStore.lineCount(), LogStore.sizeBytes() / 1024f));
     }
 
     private String formatSize(long bytes) {
@@ -542,13 +650,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             return String.format(Locale.US, "%.1f GB", bytes / (1024f * 1024 * 1024));
         }
         return String.format(Locale.US, "%.0f MB", bytes / (1024f * 1024));
-    }
-
-    private void refreshWhitelistCount() {
-        if (binding == null) return;
-        int count = prefs.getStringSet("ignored_numbers", new HashSet<>()).size();
-        binding.panelSettings.textWhitelistCount.setText(
-                count == 0 ? "No numbers excluded" : count + " number" + (count == 1 ? "" : "s") + " excluded");
     }
 
     private static final int NAV_HEIGHT_LABELLED_DP = 80;
@@ -566,59 +667,38 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void setupSettingsPanel() {
-        boolean isEnabled = prefs.getBoolean("recording_enabled", true);
-        binding.panelSettings.switchEnableRecording.setChecked(isEnabled);
-        binding.panelSettings.switchEnableRecording.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            prefs.edit().putBoolean("recording_enabled", isChecked).apply();
-            refreshDashboard();
-        });
+        binding.panelSettings.navRecording.setOnClickListener(v ->
+                openSettingsSection(SettingsDetailActivity.SECTION_RECORDING));
+        binding.panelSettings.navCalls.setOnClickListener(v ->
+                openSettingsSection(SettingsDetailActivity.SECTION_CALLS));
+        binding.panelSettings.navAppearance.setOnClickListener(v ->
+                openSettingsSection(SettingsDetailActivity.SECTION_APPEARANCE));
 
-        String folder = prefs.getString("save_folder", "/sdcard/CallRecordings");
-        if (folder.contains("/")) {
-            binding.panelSettings.textSaveFolder.setText(folder.substring(folder.lastIndexOf("/") + 1));
-        } else {
-            binding.panelSettings.textSaveFolder.setText(folder);
-        }
-        binding.panelSettings.btnPickFolder.setOnClickListener(v -> pickSaveFolder());
-
-        String template = prefs.getString("filename_template", "{date}_{direction}_{phone_number}");
-        binding.panelSettings.textTemplate.setText(template);
-        binding.panelSettings.btnTemplate.setOnClickListener(v -> showTemplateDialog());
-
-        binding.panelSettings.switchVibrate.setChecked(prefs.getBoolean("vibrate", true));
-        binding.panelSettings.switchVibrate.setOnCheckedChangeListener((buttonView, isChecked) ->
-                prefs.edit().putBoolean("vibrate", isChecked).apply());
-
-        boolean showNavLabels = prefs.getBoolean("show_nav_labels", true);
-        binding.panelSettings.switchNavLabels.setChecked(showNavLabels);
-        applyNavLabelVisibility(showNavLabels);
-        binding.panelSettings.switchNavLabels.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            prefs.edit().putBoolean("show_nav_labels", isChecked).apply();
-            applyNavLabelVisibility(isChecked);
-        });
-
-        binding.panelSettings.switchAutoIncoming.setChecked(prefs.getBoolean("auto_incoming", true));
-        binding.panelSettings.switchAutoIncoming.setOnCheckedChangeListener((buttonView, isChecked) ->
-                prefs.edit().putBoolean("auto_incoming", isChecked).apply());
-
-        binding.panelSettings.switchAutoOutgoing.setChecked(prefs.getBoolean("auto_outgoing", true));
-        binding.panelSettings.switchAutoOutgoing.setOnCheckedChangeListener((buttonView, isChecked) ->
-                prefs.edit().putBoolean("auto_outgoing", isChecked).apply());
-
-        binding.panelSettings.btnPermissions.setOnClickListener(v -> {
+        binding.panelSettings.navPermissions.setOnClickListener(v -> {
             Intent intent = new Intent(this, PermissionsActivity.class);
             intent.putExtra(PermissionsActivity.EXTRA_FROM_SETTINGS, true);
             startActivity(intent);
         });
 
-        binding.panelSettings.btnWhitelist.setOnClickListener(v ->
-                startActivity(new Intent(this, WhitelistActivity.class)));
-        refreshWhitelistCount();
+        binding.panelSettings.navAbout.setOnClickListener(v -> showAboutDialog());
+        binding.panelSettings.navDeveloper.setOnClickListener(v ->
+                startActivity(new Intent(this, DeveloperActivity.class)));
 
-        binding.panelSettings.textThemeColor.setText(ThemeHelper.describeTheme(this));
-        binding.panelSettings.btnThemeColor.setOnClickListener(v ->
-                startActivity(new Intent(this, ThemeActivity.class)));
-        binding.panelSettings.btnAbout.setOnClickListener(v -> showAboutDialog());
+        boolean developer = prefs.getBoolean("developer_mode", false);
+        binding.panelSettings.switchDeveloper.setChecked(developer);
+        binding.panelSettings.groupDeveloper.setVisibility(developer ? View.VISIBLE : View.GONE);
+        binding.panelSettings.switchDeveloper.setOnCheckedChangeListener((v, checked) -> {
+            prefs.edit().putBoolean("developer_mode", checked).apply();
+            binding.panelSettings.groupDeveloper.setVisibility(checked ? View.VISIBLE : View.GONE);
+        });
+
+        applyNavLabelVisibility(prefs.getBoolean("show_nav_labels", true));
+    }
+
+    private void openSettingsSection(String section) {
+        Intent intent = new Intent(this, SettingsDetailActivity.class);
+        intent.putExtra(SettingsDetailActivity.EXTRA_SECTION, section);
+        startActivity(intent);
     }
 
     private static final String DEVELOPER_URL = "https://github.com/x7dl8p";
@@ -656,11 +736,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
 
         if (binding != null) {
             int color = shizukuConnected ? 0xFF4CAF50 : 0xFFF44336;
-            binding.panelDashboard.indicatorShizuku.setBackgroundTintList(ColorStateList.valueOf(color));
-            binding.panelDashboard.textShizukuStatus.setText(shizukuConnected ? "Connected" : "Disconnected");
-            binding.panelDashboard.textShizukuUid.setText(shizukuConnected ?
-                    "Shell Context: Authorized (UID 2000 Privileged)" :
-                    "Shell Context: Authorization Required");
             }
     }
 
@@ -674,7 +749,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         updateServiceStatus();
         loadRecordings();
         refreshDashboard();
-        refreshWhitelistCount();
         if (binding.panelCalls.getRoot().getVisibility() == View.VISIBLE) {
             loadCallPeople();
         }
@@ -689,6 +763,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     protected void onDestroy() {
         super.onDestroy();
         ioExecutor.shutdownNow();
+        statsExecutor.shutdownNow();
         Shizuku.removeBinderReceivedListener(BINDER_RECEIVED_LISTENER);
         Shizuku.removeBinderDeadListener(BINDER_DEAD_LISTENER);
         Shizuku.removeRequestPermissionResultListener(PERM_RESULT_LISTENER);
@@ -928,7 +1003,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                     String value = input.getText().toString().trim();
                     if (!value.isEmpty()) {
                         prefs.edit().putString("filename_template", value).apply();
-                        binding.panelSettings.textTemplate.setText(value);
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -958,6 +1032,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == DialerRoleHelper.REQUEST_CODE) {
+            return;
+        }
+
+
         if (requestCode == REQUEST_CODE_FOLDER && resultCode == RESULT_OK && data != null) {
             Uri treeUri = data.getData();
             if (treeUri != null) {
@@ -983,11 +1063,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 loadRecordings();
                 refreshDashboard();
 
-                if (saveFolder.contains("/")) {
-                    binding.panelSettings.textSaveFolder.setText(saveFolder.substring(saveFolder.lastIndexOf("/") + 1));
-                } else {
-                    binding.panelSettings.textSaveFolder.setText(saveFolder);
-                }
             }
         }
     }

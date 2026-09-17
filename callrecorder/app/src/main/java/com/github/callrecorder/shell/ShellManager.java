@@ -55,8 +55,27 @@ public class ShellManager {
         return output.toString().trim();
     }
 
+    private static final java.util.regex.Pattern PID_PATTERN =
+            java.util.regex.Pattern.compile("PID:\\s*(\\d+)");
+
     public static String startRecording() {
-        return runCommand("/data/local/tmp/run_recorder.sh start");
+        String result = runCommand("/data/local/tmp/run_recorder.sh start");
+        if (result != null && result.toLowerCase(java.util.Locale.US).contains("already running")) {
+            clearStaleRecorder(result);
+            result = runCommand("/data/local/tmp/run_recorder.sh start");
+        }
+        return result;
+    }
+
+    public static void clearStaleRecorder(String message) {
+        if (message != null) {
+            java.util.regex.Matcher matcher = PID_PATTERN.matcher(message);
+            if (matcher.find()) {
+                runCommand("kill -9 " + matcher.group(1));
+            }
+        }
+        runCommand("pkill -9 -f CallRecorderService");
+        runCommand("rm -f /data/local/tmp/recorder.pid /data/local/tmp/temp_call_record.pcm");
     }
 
     public static String stopRecording(String targetDir, String fileName) {
