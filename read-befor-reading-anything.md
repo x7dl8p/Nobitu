@@ -1,1 +1,0 @@
-this is a working directory, non of its folder are relevent unless explicityly tolled, so do the task and no need to explore each, never explore untill spcificallym tolled, if you did explore user can see it so dont, if you d you fucked.
