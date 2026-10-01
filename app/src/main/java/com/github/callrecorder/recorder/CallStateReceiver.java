@@ -99,7 +99,7 @@ public class CallStateReceiver extends BroadcastReceiver {
                 autoStartRecording(context);
             } else if (TelephonyManager.EXTRA_STATE_IDLE.equals(stateStr)) {
                 notifyListener("IDLE", savedNumber, "Call ended");
-                autoStopRecording(context);
+                autoStopRecording(context, true);
             }
         }
     }
@@ -180,7 +180,35 @@ public class CallStateReceiver extends BroadcastReceiver {
         }
     }
 
-    private static synchronized void autoStopRecording(Context context) {
+    /** Starts recording now, mid-call, ignoring the auto-record settings. Blocks; run off the UI thread. */
+    public static synchronized boolean startNow(Context context) {
+        if (isRecordingActive) return true;
+        if (!Shizuku.pingBinder()) {
+            toast(context, "Shizuku not running");
+            return false;
+        }
+        RecordingService.start(context, savedNumber);
+        String result = ShellManager.startRecording();
+        if (result.contains("SUCCESS")) {
+            isRecordingActive = true;
+            toast(context, "Recording started");
+            return true;
+        }
+        RecordingService.stop(context);
+        toast(context, "Recording failed");
+        return false;
+    }
+
+    public static boolean isRecording() {
+        return isRecordingActive;
+    }
+
+    /** Stops and saves the recording now, mid-call. Blocks on shell calls, so run it off the UI thread. */
+    public static void stopNow(Context context) {
+        autoStopRecording(context, false);
+    }
+
+    private static synchronized void autoStopRecording(Context context, boolean checkAnswered) {
         if (!isRecordingActive) return;
         try {
             if (Shizuku.pingBinder()) {
@@ -211,12 +239,15 @@ public class CallStateReceiver extends BroadcastReceiver {
 
                 final String numberForCheck = savedNumber;
                 isRecordingActive = false;
-                isOutgoingCall = false; // Reset direction state
-                savedNumber = "Unknown"; // Reset number
+                if (checkAnswered) {
+                    // Call is over; a manual mid-call stop keeps them for a restart.
+                    isOutgoingCall = false;
+                    savedNumber = "Unknown";
+                }
                 
                 String fullPath = saveFolder + "/" + finalName;
 
-                keepRecordingIfAnswered(context, numberForCheck, fullPath, finalName);
+                keepRecordingIfAnswered(context, numberForCheck, fullPath, finalName, checkAnswered);
                 return;
             }
         } catch (Exception e) {
@@ -228,11 +259,12 @@ public class CallStateReceiver extends BroadcastReceiver {
     }
 
     private static void keepRecordingIfAnswered(Context context, String number,
-                                                String fullPath, String fileName) {
+                                                String fullPath, String fileName,
+                                                boolean checkAnswered) {
         final Context appContext = context.getApplicationContext();
         new Thread(() -> {
             int[] info = null;
-            for (int attempt = 0; attempt < 6 && info == null; attempt++) {
+            for (int attempt = 0; checkAnswered && attempt < 6 && info == null; attempt++) {
                 try {
                     Thread.sleep(700);
                 } catch (InterruptedException ignored) {
@@ -241,7 +273,7 @@ public class CallStateReceiver extends BroadcastReceiver {
                 info = lastCallInfo(appContext, number);
             }
 
-            String skipReason = skipReason(info);
+            String skipReason = checkAnswered ? skipReason(info) : null;
             if (skipReason != null) {
                 ShellManager.deleteFile(fullPath);
                 toast(appContext, skipReason + ", not saved");

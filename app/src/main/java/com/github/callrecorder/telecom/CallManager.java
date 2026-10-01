@@ -248,11 +248,16 @@ public final class CallManager {
                 && service.getCallAudioState().isMuted();
     }
 
+    public static boolean isSpeakerOn() {
+        return service != null && service.getCallAudioState() != null
+                && service.getCallAudioState().getRoute() == android.telecom.CallAudioState.ROUTE_SPEAKER;
+    }
+
     public static void setSpeaker(boolean on) {
         if (service != null) {
             service.setAudioRoute(on
                     ? android.telecom.CallAudioState.ROUTE_SPEAKER
-                    : android.telecom.CallAudioState.ROUTE_EARPIECE);
+                    : android.telecom.CallAudioState.ROUTE_WIRED_OR_EARPIECE);
         }
     }
 

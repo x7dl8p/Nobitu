@@ -132,6 +132,7 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         menu.getMenu().add(0, 2, 1, contact.isPinned() ? "Unpin" : "Pin");
         menu.getMenu().add(0, 3, 2, "Copy number");
         menu.getMenu().add(0, 4, 3, "WhatsApp");
+        menu.getMenu().add(0, 5, 4, "Edit contact");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -145,6 +146,9 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     return true;
                 case 4:
                     listener.onWhatsApp(contact);
+                    return true;
+                case 5:
+                    com.github.callrecorder.util.ContactEditor.open(anchor.getContext(), contact.getNumber());
                     return true;
                 default:
                     return false;

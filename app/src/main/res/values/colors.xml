@@ -6,6 +6,8 @@
     <color name="onErrorContainer">#410001</color>
 
     <color name="status_connected">#2E7D32</color>
+    <!-- Ongoing-call notification background; dark so white buttons stay readable. -->
+    <color name="call_ongoing">#1B5E20</color>
     <color name="status_disconnected">#C62828</color>
     <color name="status_warning">#E65100</color>
     <color name="launcher_background">#FFFFFF</color>

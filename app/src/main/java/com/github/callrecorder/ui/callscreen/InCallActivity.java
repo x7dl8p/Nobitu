@@ -8,6 +8,9 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.telecom.Call;
 import android.view.MotionEvent;
@@ -24,6 +27,7 @@ import java.util.Locale;
 
 import com.github.callrecorder.R;
 import com.github.callrecorder.databinding.ActivityInCallBinding;
+import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.ui.calls.CallHistoryItem;
 import com.github.callrecorder.ui.calls.CallHistoryRepository;
 import com.github.callrecorder.telecom.CallManager;
@@ -40,6 +44,7 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
 
     static final String EXTRA_NAME = "name";
     static final String EXTRA_NUMBER = "number";
+    private static final String PREF_PROXIMITY = "proximity_enabled";
 
     private static InCallActivity current;
 
@@ -48,6 +53,16 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
     private boolean speakerOn;
     private boolean onHold;
     private boolean timerRunning;
+    private boolean proximityEnabled;
+    private PowerManager.WakeLock proximityLock;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable recordSync = new Runnable() {
+        @Override
+        public void run() {
+            syncRecording();
+            handler.postDelayed(this, 1000);
+        }
+    };
 
     public static Intent intent(Context context, String name, String number) {
         return new Intent(context, InCallActivity.class)
@@ -98,11 +113,13 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         current = this;
         CallManager.setListener(this);
         onCallsChanged();
+        handler.post(recordSync);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        handler.removeCallbacks(recordSync);
         CallManager.clearListener(this);
     }
 
@@ -153,12 +170,100 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
     }
 
     private void syncToggles(Call call) {
+        speakerOn = CallManager.isSpeakerOn();
+        setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn);
+        syncRecording();
+        updateProximity();
         muted = CallManager.isMuted();
         setActive(binding.controlMute, binding.iconControlMute, muted);
         binding.labelControlMute.setText(muted ? "Unmute" : "Mute");
         onHold = call.getState() == Call.STATE_HOLDING;
         setActive(binding.controlHold, binding.iconControlHold, onHold);
         binding.labelControlHold.setText(onHold ? "Resume" : "Hold");
+    }
+
+    private void syncRecording() {
+        boolean recording = CallStateReceiver.isRecording();
+        setActive(binding.controlRecord, binding.iconControlRecord, recording);
+        binding.labelControlRecord.setText(recording ? "Recording" : "Record");
+        binding.textRecording.setVisibility(
+                recording && binding.callControls.getVisibility() == View.VISIBLE
+                        ? View.VISIBLE : View.GONE);
+    }
+
+    /** Record button toggles recording mid-call; a spinner replaces the icon while the shell works. */
+    private void toggleRecording() {
+        boolean stop = CallStateReceiver.isRecording();
+        setRecordBusy(true);
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            if (stop) {
+                CallStateReceiver.stopNow(app);
+            } else {
+                CallStateReceiver.startNow(app);
+            }
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                setRecordBusy(false);
+                syncRecording();
+            });
+        }).start();
+    }
+
+    private void setRecordBusy(boolean busy) {
+        binding.controlRecord.setEnabled(!busy);
+        binding.iconControlRecord.setVisibility(busy ? View.INVISIBLE : View.VISIBLE);
+        binding.progressControlRecord.setVisibility(busy ? View.VISIBLE : View.GONE);
+    }
+
+    private void setUpProximity() {
+        proximityEnabled = getSharedPreferences(ThemeHelper.PREFS, MODE_PRIVATE)
+                .getBoolean(PREF_PROXIMITY, true);
+        renderProximityButton();
+        binding.btnProximity.setOnClickListener(v -> {
+            proximityEnabled = !proximityEnabled;
+            getSharedPreferences(ThemeHelper.PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(PREF_PROXIMITY, proximityEnabled).apply();
+            renderProximityButton();
+            updateProximity();
+            Toasts.show(this, proximityEnabled ? "Proximity on" : "Proximity off");
+        });
+    }
+
+    private void renderProximityButton() {
+        binding.btnProximity.setAlpha(proximityEnabled ? 0.8f : 0.3f);
+    }
+
+    /** Screen turns off near the ear, unless disabled, on speaker, or still ringing. */
+    private void updateProximity() {
+        Call call = CallManager.primary();
+        boolean want = proximityEnabled && !speakerOn && call != null
+                && call.getState() != Call.STATE_RINGING;
+        if (want && proximityLock == null) {
+            PowerManager power = getSystemService(PowerManager.class);
+            if (power == null
+                    || !power.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                return;
+            }
+            try {
+                proximityLock = power.newWakeLock(
+                        PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "nobitu:proximity");
+                proximityLock.acquire();
+            } catch (RuntimeException e) {
+                proximityLock = null;
+            }
+        } else if (!want && proximityLock != null) {
+            releaseProximity();
+        }
+    }
+
+    private void releaseProximity() {
+        if (proximityLock != null) {
+            if (proximityLock.isHeld()) {
+                proximityLock.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY);
+            }
+            proximityLock = null;
+        }
     }
 
     private void renderIdentity(Call call) {
@@ -197,7 +302,6 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
                 ColorStateList.valueOf(getColor(R.color.status_disconnected)));
         binding.btnAnswer.setOnClickListener(v -> CallManager.hangUp());
         binding.callControls.setVisibility(View.VISIBLE);
-        binding.textRecording.setVisibility(View.VISIBLE);
     }
 
     private void startTimer() {
@@ -222,6 +326,7 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
             speakerOn = !speakerOn;
             CallManager.setSpeaker(speakerOn);
             setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn);
+            updateProximity();
         });
 
         binding.controlHold.setOnClickListener(v -> {
@@ -234,8 +339,8 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         binding.controlKeypad.setOnClickListener(v -> toggleKeypad());
         binding.controlAdd.setOnClickListener(v -> startActivity(
                 new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        binding.controlRecord.setOnClickListener(v ->
-                Toasts.show(this, "Recording runs automatically"));
+        binding.controlRecord.setOnClickListener(v -> toggleRecording());
+        setUpProximity();
 
         binding.btnMerge.setOnClickListener(v -> CallManager.merge());
         binding.btnSwap.setOnClickListener(v -> CallManager.swap());
@@ -370,6 +475,8 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        releaseProximity();
+        handler.removeCallbacks(recordSync);
         if (current == this) {
             current = null;
         }

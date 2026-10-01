@@ -1,6 +1,7 @@
 package com.github.callrecorder;
 
 import com.github.callrecorder.util.Toasts;
+import com.github.callrecorder.util.RecordingSharer;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
@@ -72,7 +73,7 @@ public class ContactRecordingsActivity extends AppCompatActivity {
 
             @Override
             public void onShareClick(RecordingItem item) {
-                Toasts.show(ContactRecordingsActivity.this, "Share from Recordings tab");
+                RecordingSharer.share(ContactRecordingsActivity.this, item.getFile());
             }
         });
         binding.recyclerRecordings.setAdapter(adapter);

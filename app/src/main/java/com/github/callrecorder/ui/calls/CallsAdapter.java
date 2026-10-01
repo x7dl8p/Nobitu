@@ -145,6 +145,7 @@ public class CallsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         menu.getMenu().add(0, 2, 1, "Copy number");
         menu.getMenu().add(0, 3, 2, "WhatsApp");
         menu.getMenu().add(0, 4, 3, "Call");
+        menu.getMenu().add(0, 5, 4, "Edit contact");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -158,6 +159,9 @@ public class CallsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
                     return true;
                 case 4:
                     listener.onCall(person);
+                    return true;
+                case 5:
+                    com.github.callrecorder.util.ContactEditor.open(anchor.getContext(), person.getNumber());
                     return true;
                 default:
                     return false;

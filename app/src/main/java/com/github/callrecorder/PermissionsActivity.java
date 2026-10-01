@@ -25,6 +25,7 @@ import com.github.callrecorder.databinding.ActivityPermissionsBinding;
 import com.github.callrecorder.databinding.ItemPermissionRowBinding;
 import com.github.callrecorder.util.AutoStartHelper;
 import com.github.callrecorder.util.BatteryOptimizationHelper;
+import com.github.callrecorder.util.MiuiPopupHelper;
 import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
 
@@ -73,6 +74,8 @@ public class PermissionsActivity extends AppCompatActivity {
         setupRow(binding.rowStorage, "Storage", "Browse saved recordings without Shizuku");
         setupRow(binding.rowBattery, "Battery optimization", "Keep listener alive in background");
         setupRow(binding.rowAutostart, "Autostart", "Allow launching in background (OEM setting)");
+        setupRow(binding.rowMiuiPopup, "Background pop-ups",
+                "MIUI: lets the call screen open during calls");
         setupRow(binding.rowOverlay, "Display over other apps",
                 "Lets the call screen open over whatever you are using");
         setupRow(binding.rowFullScreen, "Full screen call alerts",
@@ -110,6 +113,8 @@ public class PermissionsActivity extends AppCompatActivity {
         steps.add(permissionStep(storagePermission(), REQ_STORAGE));
         steps.add(step(this::isBatteryOk, () -> BatteryOptimizationHelper.requestBypass(this)));
         steps.add(step(this::isOverlayOk, this::requestOverlay));
+        steps.add(step(() -> MiuiPopupHelper.canStartFromBackground(this),
+                () -> MiuiPopupHelper.open(this)));
         steps.add(step(this::isFullScreenOk, this::requestFullScreen));
         steps.add(step(this::isDefaultDialerOk, () -> DialerRoleHelper.request(this)));
         steps.add(step(this::isFolderOk, this::pickFolder));
@@ -187,6 +192,7 @@ public class PermissionsActivity extends AppCompatActivity {
             AutoStartHelper.open(this);
         });
         binding.rowOverlay.getRoot().setOnClickListener(v -> requestOverlay());
+        binding.rowMiuiPopup.getRoot().setOnClickListener(v -> MiuiPopupHelper.open(this));
         binding.rowFullScreen.getRoot().setOnClickListener(v -> requestFullScreen());
         binding.rowDefaultDialer.getRoot().setOnClickListener(v -> DialerRoleHelper.request(this));
         binding.rowFolder.getRoot().setOnClickListener(v -> pickFolder());
@@ -280,6 +286,10 @@ public class PermissionsActivity extends AppCompatActivity {
 
         binding.rowAutostart.getRoot().setVisibility(
                 AutoStartHelper.hasAutoStartSettings(this) ? View.VISIBLE : View.GONE);
+
+        setIndicator(binding.rowMiuiPopup, MiuiPopupHelper.canStartFromBackground(this));
+        binding.rowMiuiPopup.getRoot().setVisibility(
+                MiuiPopupHelper.isMiui() ? View.VISIBLE : View.GONE);
 
         boolean folderOk = isFolderOk();
         setIndicator(binding.rowOverlay, isOverlayOk());

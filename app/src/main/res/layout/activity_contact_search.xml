@@ -107,6 +107,22 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/app_bar" />
 
+    <!-- Bubble showing the letter under the finger while dragging the A-Z index. -->
+    <TextView
+        android:id="@+id/alpha_bubble"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/circle_avatar_bg"
+        android:backgroundTint="?attr/colorPrimary"
+        android:elevation="6dp"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceHeadlineSmall"
+        android:textColor="?attr/colorOnPrimary"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/alpha_index"
+        app:layout_constraintTop_toTopOf="@id/alpha_index" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_search_contacts"
         android:layout_width="0dp"

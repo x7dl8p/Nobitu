@@ -52,6 +52,7 @@ public class ContactSearchActivity extends AppCompatActivity {
     private PinStore pinStore;
     private ContactsAdapter adapter;
     private boolean dialpadReady;
+    private boolean textKeyboard;
     private static final List<ContactItem> CACHE = new ArrayList<>();
 
     private final List<ContactItem> allContacts = new ArrayList<>();
@@ -171,6 +172,19 @@ public class ContactSearchActivity extends AppCompatActivity {
         binding.dialpad.getRoot().setVisibility(View.VISIBLE);
         tintKeys();
         dialpadReady = true;
+
+        // Back collapses an open dialpad before leaving the page.
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (binding.dialpad.keyGrid.getVisibility() == View.VISIBLE) {
+                    setGridVisible(false);
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
         updateBackspaceIcon();
 
         bindKey(binding.dialpad.key1, "1");
@@ -190,14 +204,30 @@ public class ContactSearchActivity extends AppCompatActivity {
             return true;
         });
 
-        binding.dialpad.keyKeyboard.setOnClickListener(v -> toggleKeyboard());
+        // Empty field: left hides the pad, right opens the keyboard. Typing: left keyboard, right backspace.
+        binding.dialpad.keyKeyboard.setOnClickListener(v -> {
+            if (textKeyboard) {
+                showGrid();
+                return;
+            }
+            if (binding.dialpad.keyGrid.getVisibility() == View.VISIBLE
+                    && binding.editSearch.length() == 0) {
+                setGridVisible(false);
+            } else {
+                toggleKeyboard();
+            }
+        });
         binding.dialpad.keyAddContact.setOnClickListener(v -> addContact());
         binding.dialpad.keyCall.setOnClickListener(v -> callFromQuery());
         binding.dialpad.keyBackspace.setOnClickListener(v -> {
+            if (textKeyboard) {
+                if (binding.editSearch.length() > 0) deleteChar();
+                return;
+            }
             if (binding.dialpad.keyGrid.getVisibility() != View.VISIBLE) {
                 showGrid();
             } else if (binding.editSearch.length() == 0) {
-                setGridVisible(false);
+                toggleKeyboard();
             } else {
                 deleteChar();
             }
@@ -253,23 +283,35 @@ public class ContactSearchActivity extends AppCompatActivity {
     }
 
     private void updateBackspaceIcon() {
-        int icon;
-        if (binding.dialpad.keyGrid.getVisibility() != View.VISIBLE) {
-            icon = R.drawable.ic_chevron_up;
-        } else if (binding.editSearch.length() == 0) {
-            icon = R.drawable.ic_chevron_down;
-        } else {
-            icon = R.drawable.ic_backspace;
+        if (textKeyboard) {
+            // Typing on the system keyboard: left returns to the dialpad, right deletes.
+            binding.dialpad.iconKeyboard.setImageResource(R.drawable.ic_chevron_up);
+            binding.dialpad.keyKeyboard.setContentDescription("Show dialpad");
+            binding.dialpad.iconBackspace.setImageResource(R.drawable.ic_backspace);
+            binding.dialpad.keyBackspace.setContentDescription("Backspace");
+            return;
         }
-        binding.dialpad.iconBackspace.setImageResource(icon);
+        boolean gridVisible = binding.dialpad.keyGrid.getVisibility() == View.VISIBLE;
+        boolean empty = binding.editSearch.length() == 0;
+        boolean hideKey = gridVisible && empty;
+        binding.dialpad.iconKeyboard.setImageResource(
+                hideKey ? R.drawable.ic_chevron_down : R.drawable.ic_keyboard);
+        binding.dialpad.keyKeyboard.setContentDescription(hideKey ? "Hide dialpad" : "Switch keyboard");
+        int right = !gridVisible ? R.drawable.ic_chevron_up
+                : empty ? R.drawable.ic_keyboard : R.drawable.ic_backspace;
+        binding.dialpad.iconBackspace.setImageResource(right);
+        binding.dialpad.keyBackspace.setContentDescription(!gridVisible ? "Show dialpad"
+                : empty ? "Switch keyboard" : "Backspace");
     }
 
     private void showGrid() {
         setGridVisible(true);
         setTextKeyboard(false);
+        updateBackspaceIcon();
     }
 
     private void setTextKeyboard(boolean enabled) {
+        textKeyboard = enabled;
         int selection = binding.editSearch.getSelectionEnd();
         binding.editSearch.setInputType(enabled
                 ? android.text.InputType.TYPE_CLASS_TEXT
@@ -293,6 +335,7 @@ public class ContactSearchActivity extends AppCompatActivity {
     private void toggleKeyboard() {
         setGridVisible(false);
         setTextKeyboard(true);
+        updateBackspaceIcon();
     }
 
     private void bindKey(View key, String value) {
@@ -339,11 +382,26 @@ public class ContactSearchActivity extends AppCompatActivity {
                 if (count == 0 || v.getHeight() == 0) return true;
                 int index = (int) (event.getY() / (v.getHeight() / (float) count));
                 index = Math.max(0, Math.min(count - 1, index));
-                jumpToSection(String.valueOf(ALPHABET.charAt(index)));
+                String letter = String.valueOf(ALPHABET.charAt(index));
+                showAlphaBubble(letter, event.getY());
+                jumpToSection(letter);
                 return true;
             }
-            return action == MotionEvent.ACTION_UP;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                binding.alphaBubble.setVisibility(View.GONE);
+                return true;
+            }
+            return false;
         });
+    }
+
+    /** Floats the current letter beside the index, following the finger. */
+    private void showAlphaBubble(String letter, float y) {
+        android.widget.TextView bubble = binding.alphaBubble;
+        bubble.setText(letter);
+        bubble.setVisibility(View.VISIBLE);
+        float max = binding.alphaIndex.getHeight() - bubble.getHeight();
+        bubble.setTranslationY(Math.max(0, Math.min(max, y - bubble.getHeight() / 2f)));
     }
 
     private void jumpToSection(String letter) {

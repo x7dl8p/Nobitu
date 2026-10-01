@@ -67,6 +67,9 @@ import com.github.callrecorder.ui.calls.PinStore;
 import com.github.callrecorder.ui.dashboard.HeatmapView;
 import com.github.callrecorder.util.ApplicationUtils;
 import com.github.callrecorder.util.LogStore;
+import com.google.android.material.color.MaterialColors;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import com.github.callrecorder.util.MiuiPopupHelper;
 import com.github.callrecorder.util.CallPlacer;
 import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
@@ -366,6 +369,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         });
         callsTouchHelper.attachToRecyclerView(binding.panelCalls.recyclerCalls);
 
+        SwipeRefreshLayout refresh = binding.panelCalls.refreshCalls;
+        refresh.setColorSchemeColors(MaterialColors.getColor(refresh, androidx.appcompat.R.attr.colorPrimary));
+        refresh.setProgressBackgroundColorSchemeColor(MaterialColors.getColor(refresh,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh));
+        refresh.setOnRefreshListener(() -> loadCallPeople());
+
         binding.btnToolbarSearch.setOnClickListener(v ->
                 startActivity(new Intent(this, ContactSearchActivity.class)));
 
@@ -387,9 +396,11 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
+    /** Reloads from the system call log. The refresh spinner only shows when the user pulls. */
     private void loadCallPeople() {
         if (binding == null) return;
         if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
+            binding.panelCalls.refreshCalls.setRefreshing(false);
             requestPermissions(new String[]{android.Manifest.permission.READ_CALL_LOG},
                     REQUEST_CODE_PERMISSIONS);
             return;
@@ -414,6 +425,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 CALL_PEOPLE_CACHE.addAll(callPeople);
                 callsAdapter.resetPaging();
                 callsAdapter.notifyDataSetChanged();
+                binding.panelCalls.refreshCalls.setRefreshing(false);
 
                 boolean empty = callPeople.isEmpty();
                 binding.panelCalls.emptyCalls.setVisibility(empty ? View.VISIBLE : View.GONE);
@@ -759,6 +771,23 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             }
     }
 
+    private boolean popupPromptShown;
+
+    /** On MIUI the call screen can't open until background pop-ups are allowed. */
+    private void promptBackgroundPopups() {
+        if (popupPromptShown || !DialerRoleHelper.isDefaultDialer(this)
+                || MiuiPopupHelper.canStartFromBackground(this)) {
+            return;
+        }
+        popupPromptShown = true;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Allow call screen")
+                .setMessage("Turn on \"Display pop-up windows while running in the background\" so Nobitu's call screen can open during calls.")
+                .setPositiveButton("Open settings", (d, w) -> MiuiPopupHelper.open(this))
+                .setNegativeButton("Later", null)
+                .show();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -769,6 +798,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         updateServiceStatus();
         loadRecordings();
         refreshDashboard();
+        promptBackgroundPopups();
         if (binding.panelCalls.getRoot().getVisibility() == View.VISIBLE) {
             loadCallPeople();
         }
@@ -984,20 +1014,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void shareRecording(RecordingItem item) {
-        withCachedCopy(item, "temp_share.wav", "Failed to prepare file for sharing", cacheFile -> {
-            try {
-                Uri contentUri = FileProvider.getUriForFile(
-                        this, "com.github.callrecorder.fileprovider", cacheFile);
-
-                Intent shareIntent = new Intent(Intent.ACTION_SEND);
-                shareIntent.setType("audio/wav");
-                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(shareIntent, "Share Call Recording"));
-            } catch (Exception e) {
-                Toasts.show(this, "Share failed");
-            }
-        });
+        com.github.callrecorder.util.RecordingSharer.share(this, item.getFile());
     }
 
     private void showTemplateDialog() {

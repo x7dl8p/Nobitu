@@ -7,6 +7,20 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
+    <ImageView
+        android:id="@+id/btn_proximity"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Proximity sensor"
+        android:padding="10dp"
+        android:src="@drawable/ic_proximity"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="?attr/colorOnSurfaceVariant" />
+
     <TextView
         android:id="@+id/text_state"
         android:layout_width="wrap_content"
@@ -365,6 +379,14 @@
                         android:contentDescription="@null"
                         android:src="@drawable/ic_recordings"
                         app:tint="?attr/colorOnSurface" />
+
+                    <ProgressBar
+                        android:id="@+id/progress_control_record"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="?attr/colorOnSurface"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <TextView

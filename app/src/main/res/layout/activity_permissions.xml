@@ -99,6 +99,10 @@
                 layout="@layout/item_permission_row" />
 
             <include
+                android:id="@+id/row_miui_popup"
+                layout="@layout/item_permission_row" />
+
+            <include
                 android:id="@+id/row_overlay"
                 layout="@layout/item_permission_row" />
 

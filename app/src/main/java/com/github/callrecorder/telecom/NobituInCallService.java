@@ -18,6 +18,8 @@ public class NobituInCallService extends InCallService {
 
     private final Map<String, String> names = new HashMap<>();
     private boolean foreground;
+    private boolean routeChecked;
+    private CallRinger ringer;
 
     @Override
     public void onCallAdded(Call call) {
@@ -31,6 +33,9 @@ public class NobituInCallService extends InCallService {
 
         if (call.getState() == Call.STATE_RINGING) {
             CallScreenNotifier.show(this, name, number, true);
+            if (!CallManager.hasCalls()) {
+                ringer().start();
+            }
         }
         CallManager.add(call);
         startActivity(InCallActivity.intent(this, name, number));
@@ -42,7 +47,9 @@ public class NobituInCallService extends InCallService {
         CallManager.remove(call);
         if (!CallManager.hasCalls()) {
             LogStore.append("Last call removed, closing the call screen");
+            ringer().stop();
             stopOngoing();
+            routeChecked = false;
             CallScreenNotifier.cancel(this);
             CallManager.detach();
             InCallActivity.closeIfOpen();
@@ -52,12 +59,22 @@ public class NobituInCallService extends InCallService {
     @Override
     public void onCallAudioStateChanged(android.telecom.CallAudioState audioState) {
         super.onCallAudioStateChanged(audioState);
+        // Calls start on the earpiece; some devices default to the speaker otherwise.
+        if (!routeChecked && CallManager.hasCalls()) {
+            routeChecked = true;
+            if (audioState.getRoute() == android.telecom.CallAudioState.ROUTE_SPEAKER) {
+                setAudioRoute(android.telecom.CallAudioState.ROUTE_WIRED_OR_EARPIECE);
+            }
+        }
         refreshNotification();
     }
 
     /** Keeps the ongoing-call notification in sync with the primary call. */
     void refreshNotification() {
         Call call = CallManager.primary();
+        if (call == null || call.getState() != Call.STATE_RINGING) {
+            ringer().stop();
+        }
         if (call == null || call.getState() == Call.STATE_DISCONNECTED) {
             return;
         }
@@ -86,6 +103,13 @@ public class NobituInCallService extends InCallService {
         } catch (RuntimeException e) {
             LogStore.append("Ongoing call notification failed: " + e.getMessage());
         }
+    }
+
+    private CallRinger ringer() {
+        if (ringer == null) {
+            ringer = new CallRinger(this);
+        }
+        return ringer;
     }
 
     private void stopOngoing() {
