@@ -15,6 +15,8 @@ import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +24,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
@@ -38,6 +42,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
@@ -66,6 +71,9 @@ import com.github.callrecorder.ui.calls.CallsAdapter;
 import com.github.callrecorder.ui.calls.PinStore;
 import com.github.callrecorder.ui.dashboard.HeatmapView;
 import com.github.callrecorder.util.ApplicationUtils;
+import com.github.callrecorder.ui.calls.ScanActivity;
+import com.github.callrecorder.ui.calls.ScanModel;
+import com.github.callrecorder.ui.calls.ScanResultsSheet;
 import com.github.callrecorder.util.LogStore;
 import com.google.android.material.color.MaterialColors;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -91,6 +99,25 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private List<RecordingItem> recordingItems = new ArrayList<>();
     private Long rangeFrom;
     private Long rangeTo;
+    /** Calls shown before the full call-log scan finishes, so a call that just ended appears at once. */
+    private static final int RECENT_CALLS_FIRST = 20;
+
+    private int currentTab = R.id.nav_calls;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable reloadCalls = this::loadCallPeople;
+
+    /** Camera screen closes after a scan; the results sheet opens over the Calls tab. */
+    private final ActivityResultLauncher<Intent> scanNumbers =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        Intent data = result.getData();
+                        ArrayList<String> numbers = data == null ? null
+                                : data.getStringArrayListExtra(ScanActivity.EXTRA_NUMBERS);
+                        if (numbers == null || numbers.isEmpty()) return;
+                        binding.bottomNav.setSelectedItemId(R.id.nav_calls);
+                        ScanResultsSheet.show(this, numbers);
+                    });
+
     private final java.util.concurrent.ExecutorService ioExecutor =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private final java.util.concurrent.ExecutorService statsExecutor =
@@ -180,6 +207,11 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         showTab(R.id.nav_calls);
         handlePlayIntent(getIntent());
         handleDialIntent(getIntent());
+        getContentResolver().registerContentObserver(
+                android.provider.CallLog.Calls.CONTENT_URI, true, callLogObserver);
+        registerReceiver(flightModeReceiver,
+                new android.content.IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED));
+        updateFlightModeHeader();
     }
 
     @Override
@@ -276,6 +308,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     private void showTab(int itemId) {
+        currentTab = itemId;
         binding.panelCalls.getRoot().setVisibility(itemId == R.id.nav_calls ? View.VISIBLE : View.GONE);
         binding.panelRecordings.getRoot().setVisibility(itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
         binding.panelDashboard.getRoot().setVisibility(itemId == R.id.nav_dashboard ? View.VISIBLE : View.GONE);
@@ -285,6 +318,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 itemId == R.id.nav_recordings ? View.VISIBLE : View.GONE);
         binding.btnToolbarSearch.setVisibility(
                 itemId == R.id.nav_calls ? View.VISIBLE : View.GONE);
+        updateScanButton();
 
     }
 
@@ -378,6 +412,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.btnToolbarSearch.setOnClickListener(v ->
                 startActivity(new Intent(this, ContactSearchActivity.class)));
 
+        binding.btnToolbarScan.setOnClickListener(v ->
+                scanNumbers.launch(new Intent(this, ScanActivity.class)));
+
         binding.panelCalls.fabDialpad.setOnClickListener(v -> {
             Intent intent = new Intent(this, ContactSearchActivity.class);
             intent.putExtra(ContactSearchActivity.EXTRA_DIAL_MODE, true);
@@ -414,7 +451,21 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
 
         ioExecutor.execute(() -> {
-            List<CallPerson> scanned = CallPeopleRepository.loadPeople(this, 400);
+            // The most recent calls first, so a call that just ended shows up right away.
+            List<CallPerson> recent = CallPeopleRepository.loadPeople(this, RECENT_CALLS_FIRST);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || binding == null) return;
+                List<CallPerson> merged = mergeRecent(recent, new ArrayList<>(callPeople));
+                callPeople.clear();
+                callPeople.addAll(CallPeopleRepository.applyPinning(merged, pinStore.getOrder()));
+                callsAdapter.notifyDataSetChanged();
+                if (!callPeople.isEmpty()) {
+                    binding.panelCalls.emptyCalls.setVisibility(View.GONE);
+                    binding.panelCalls.recyclerCalls.setVisibility(View.VISIBLE);
+                }
+            });
+
+            List<CallPerson> scanned = CallPeopleRepository.loadPeople(this, CallPeopleRepository.FULL_SCAN);
             final List<CallPerson> people =
                     CallPeopleRepository.withMissingPins(this, scanned, pinStore.getOrder());
             runOnUiThread(() -> {
@@ -433,6 +484,74 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             });
             CallPeopleCache.write(this, CallPeopleRepository.applyPinning(people, pinStore.getOrder()));
         });
+    }
+
+    private final android.content.BroadcastReceiver flightModeReceiver =
+            new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    updateFlightModeHeader();
+                }
+            };
+
+    /** Camera icon only on the Calls tab, once the scanner model is downloaded and switched on. */
+    private void updateScanButton() {
+        if (binding == null || isFinishing() || isDestroyed()) return;
+        boolean calls = currentTab == R.id.nav_calls;
+        binding.btnToolbarScan.setVisibility(calls
+                && ScanModel.isEnabled(this) ? View.VISIBLE : View.GONE);
+    }
+
+    /** Flight mode means no calls: the header turns pastel red and says so. */
+    private void updateFlightModeHeader() {
+        if (binding == null) return;
+        boolean on = android.provider.Settings.Global.getInt(getContentResolver(),
+                android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
+        int background = on ? getColor(R.color.flight_mode_bg)
+                : MaterialColors.getColor(binding.appBar, com.google.android.material.R.attr.colorSurface);
+        int text = on ? getColor(R.color.flight_mode_text)
+                : MaterialColors.getColor(binding.appBar, com.google.android.material.R.attr.colorOnSurface);
+        binding.appBar.setBackgroundColor(background);
+        binding.toolbar.setTitle(on ? "Offline · Flight mode on" : "Nobitu");
+        binding.toolbar.setTitleTextColor(text);
+        getWindow().setStatusBarColor(background);
+        boolean nightMode = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        new androidx.core.view.WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightStatusBars(on || !nightMode);
+    }
+
+    /** The system writes the call log a moment after a call ends; reload as soon as it does. */
+    private final android.database.ContentObserver callLogObserver =
+            new android.database.ContentObserver(uiHandler) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    uiHandler.removeCallbacks(reloadCalls);
+                    uiHandler.postDelayed(reloadCalls, 300);
+                }
+            };
+
+    /**
+     * Puts the freshly read recent calls on top of the list already shown. Counts from the short
+     * scan are partial, so the larger known count is kept until the full scan replaces everything.
+     */
+    private static List<CallPerson> mergeRecent(List<CallPerson> recent, List<CallPerson> shown) {
+        Map<String, CallPerson> byKey = new LinkedHashMap<>();
+        for (CallPerson person : shown) {
+            byKey.put(CallPeopleRepository.normalize(person.getNumber()), person);
+        }
+        for (CallPerson fresh : recent) {
+            String key = CallPeopleRepository.normalize(fresh.getNumber());
+            CallPerson old = byKey.get(key);
+            int count = old == null ? fresh.getCallCount()
+                    : Math.max(old.getCallCount(), fresh.getCallCount());
+            byKey.put(key, new CallPerson(fresh.getName(), fresh.getNumber(),
+                    fresh.getLastCallMs(), fresh.getLastCallType(), count));
+        }
+        List<CallPerson> merged = new ArrayList<>(byKey.values());
+        merged.sort((a, b) -> Long.compare(b.getLastCallMs(), a.getLastCallMs()));
+        return merged;
     }
 
     private void applyPinning() {
@@ -799,6 +918,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         loadRecordings();
         refreshDashboard();
         promptBackgroundPopups();
+        // The model can be downloaded or removed outside the app; recheck and refresh the icon.
+        ScanModel.refresh(this, this::updateScanButton);
+        updateScanButton();
         if (binding.panelCalls.getRoot().getVisibility() == View.VISIBLE) {
             loadCallPeople();
         }
@@ -812,6 +934,13 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        getContentResolver().unregisterContentObserver(callLogObserver);
+        try {
+            unregisterReceiver(flightModeReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // Never registered: onCreate left early for onboarding.
+        }
+        uiHandler.removeCallbacks(reloadCalls);
         ioExecutor.shutdownNow();
         statsExecutor.shutdownNow();
         Shizuku.removeBinderReceivedListener(BINDER_RECEIVED_LISTENER);

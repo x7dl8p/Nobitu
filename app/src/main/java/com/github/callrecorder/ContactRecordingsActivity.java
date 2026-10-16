@@ -24,6 +24,7 @@ import java.util.concurrent.Executors;
 import com.github.callrecorder.databinding.ActivityContactRecordingsBinding;
 import com.github.callrecorder.shell.ShellManager;
 import com.github.callrecorder.ui.calls.CallPeopleRepository;
+import com.github.callrecorder.ui.calls.CallPerson;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
@@ -57,6 +58,7 @@ public class ContactRecordingsActivity extends AppCompatActivity {
 
         binding.toolbar.setTitle(name == null || name.trim().isEmpty() ? number : name);
         binding.toolbar.setNavigationOnClickListener(v -> finish());
+        binding.toolbar.setSubtitle(number);
 
         binding.recyclerRecordings.setLayoutManager(new LinearLayoutManager(this));
         adapter = new RecordingAdapter(items, new RecordingAdapter.OnItemClickListener() {
@@ -93,6 +95,8 @@ public class ContactRecordingsActivity extends AppCompatActivity {
 
         ioExecutor.execute(() -> {
             List<RecordingItem> found = scan(folder, key);
+            CallPerson history = key.isEmpty() ? null : CallPeopleRepository.statsByNumber(this).get(key);
+            int calls = history == null ? 0 : history.getCallCount();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 items.clear();
@@ -103,8 +107,9 @@ public class ContactRecordingsActivity extends AppCompatActivity {
                 boolean empty = items.isEmpty();
                 binding.textEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
                 binding.recyclerRecordings.setVisibility(empty ? View.GONE : View.VISIBLE);
-                binding.textSubtitle.setText(number + " · " + items.size()
-                        + (items.size() == 1 ? " recording" : " recordings"));
+                binding.toolbar.setSubtitle(number
+                        + " · " + calls + (calls == 1 ? " call" : " calls")
+                        + " · " + items.size() + (items.size() == 1 ? " recording" : " recordings"));
             });
         });
     }

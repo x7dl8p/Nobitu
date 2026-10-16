@@ -15,6 +15,7 @@ import android.text.TextWatcher;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.PopupMenu;
@@ -26,10 +27,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import com.github.callrecorder.databinding.ActivityContactSearchBinding;
+import com.github.callrecorder.ui.calls.CallPeopleRepository;
+import com.github.callrecorder.ui.calls.CallPerson;
 import com.github.callrecorder.ui.calls.PinStore;
 import com.github.callrecorder.ui.contacts.ContactItem;
 import com.github.callrecorder.ui.contacts.ContactListBuilder;
@@ -53,6 +57,7 @@ public class ContactSearchActivity extends AppCompatActivity {
     private ContactsAdapter adapter;
     private boolean dialpadReady;
     private boolean textKeyboard;
+    private boolean syncingNumber;
     private static final List<ContactItem> CACHE = new ArrayList<>();
 
     private final List<ContactItem> allContacts = new ArrayList<>();
@@ -218,6 +223,7 @@ public class ContactSearchActivity extends AppCompatActivity {
             }
         });
         binding.dialpad.keyAddContact.setOnClickListener(v -> addContact());
+        setUpInputBar();
         binding.dialpad.keyCall.setOnClickListener(v -> callFromQuery());
         binding.dialpad.keyBackspace.setOnClickListener(v -> {
             if (textKeyboard) {
@@ -236,6 +242,46 @@ public class ContactSearchActivity extends AppCompatActivity {
             binding.editSearch.setText("");
             return true;
         });
+    }
+
+    /** Bar above the pad mirrors the search field both ways; paste fills it from the clipboard. */
+    private void setUpInputBar() {
+        EditText number = binding.dialpad.editNumber;
+        number.setShowSoftInputOnFocus(false);
+        number.setText(binding.editSearch.getText());
+        mirror(number, binding.editSearch);
+        mirror(binding.editSearch, number);
+        binding.dialpad.btnPaste.setOnClickListener(v -> pasteNumber());
+    }
+
+    /** Copies every edit in {@code from} into {@code to}, without echoing it back. */
+    private void mirror(EditText from, EditText to) {
+        from.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (syncingNumber) return;
+                syncingNumber = true;
+                to.setText(s);
+                to.setSelection(to.length());
+                syncingNumber = false;
+            }
+        });
+    }
+
+    private void pasteNumber() {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+        CharSequence text = clip == null || clip.getItemCount() == 0
+                ? null : clip.getItemAt(0).coerceToText(this);
+        String digits = text == null ? "" : text.toString().replaceAll("[^0-9+*#]", "");
+        if (digits.isEmpty()) {
+            Toasts.show(this, "No number to paste");
+            return;
+        }
+        binding.editSearch.setText(digits);
+        binding.editSearch.setSelection(binding.editSearch.length());
     }
 
     private void tintKeys() {
@@ -469,6 +515,11 @@ public class ContactSearchActivity extends AppCompatActivity {
                 allContacts.clear();
                 allContacts.addAll(scanned);
                 applyFilter();
+            });
+
+            Map<String, CallPerson> stats = CallPeopleRepository.statsByNumber(this);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) adapter.setCallStats(stats);
             });
         });
     }

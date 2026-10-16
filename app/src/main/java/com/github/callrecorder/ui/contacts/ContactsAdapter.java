@@ -10,12 +10,17 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.github.callrecorder.databinding.ItemContactBinding;
 import com.github.callrecorder.databinding.ItemContactHeaderBinding;
 import com.github.callrecorder.databinding.ItemLoadMoreBinding;
+import com.github.callrecorder.ui.calls.CallPeopleRepository;
+import com.github.callrecorder.ui.calls.CallPerson;
+import com.github.callrecorder.ui.calls.CallSummary;
 
 public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -34,10 +39,17 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     private final List<Object> rows = new ArrayList<>();
     private final Listener listener;
+    private Map<String, CallPerson> callStats = new HashMap<>();
     private int visibleLimit = PAGE_SIZE;
 
     public ContactsAdapter(Listener listener) {
         this.listener = listener;
+    }
+
+    /** Last call and call count per number, keyed by {@link CallPeopleRepository#normalize}. */
+    public void setCallStats(Map<String, CallPerson> stats) {
+        callStats = stats;
+        notifyDataSetChanged();
     }
 
     public void submit(List<Object> newRows) {
@@ -111,6 +123,7 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         b.textName.setText(contact.getName());
         b.textNumber.setText(contact.getNumber());
+        bindLastCall(b, contact);
 
         String name = contact.getName();
         String initial = name == null || name.trim().isEmpty()
@@ -155,6 +168,16 @@ public class ContactsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
         });
         menu.show();
+    }
+
+    private void bindLastCall(ItemContactBinding b, ContactItem contact) {
+        CallPerson stats = callStats.get(CallPeopleRepository.normalize(contact.getNumber()));
+        if (stats == null || stats.getLastCallMs() <= 0) {
+            b.textLastCall.setVisibility(View.GONE);
+            return;
+        }
+        b.textLastCall.setText(CallSummary.describe(b.getRoot().getContext(), stats));
+        b.textLastCall.setVisibility(View.VISIBLE);
     }
 
     @Override

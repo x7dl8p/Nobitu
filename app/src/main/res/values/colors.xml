@@ -8,6 +8,9 @@
     <color name="status_connected">#2E7D32</color>
     <!-- Ongoing-call notification background; dark so white buttons stay readable. -->
     <color name="call_ongoing">#1B5E20</color>
+    <!-- Header while flight mode is on: pastel red with dark text, same in light and dark. -->
+    <color name="flight_mode_bg">#F6D5D3</color>
+    <color name="flight_mode_text">#410E0B</color>
     <color name="status_disconnected">#C62828</color>
     <color name="status_warning">#E65100</color>
     <color name="launcher_background">#FFFFFF</color>

@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.telecom.Call;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -31,6 +32,7 @@ import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.ui.calls.CallHistoryItem;
 import com.github.callrecorder.ui.calls.CallHistoryRepository;
 import com.github.callrecorder.telecom.CallManager;
+import com.github.callrecorder.telecom.CallRinger;
 import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
 import com.google.android.material.color.MaterialColors;
@@ -373,6 +375,7 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
 
     private void setUpKeypad() {
         binding.keypad.actionRow.setVisibility(View.GONE);
+        binding.keypad.inputBar.setVisibility(View.GONE);
         binding.textDtmf.setText("");
         binding.btnCloseKeypad.setOnClickListener(v -> setKeypadVisible(false));
 
@@ -452,6 +455,19 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
 
     private static String duration(long seconds) {
         return seconds >= 60 ? (seconds / 60) + "m " + (seconds % 60) + "s" : seconds + "s";
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            Call call = CallManager.primary();
+            if (call != null && call.getState() == Call.STATE_RINGING
+                    && CallRinger.silenceByVolumeKey(this)) {
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     private void showOverLockScreen() {

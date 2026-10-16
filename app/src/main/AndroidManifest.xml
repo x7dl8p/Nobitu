@@ -19,6 +19,8 @@
     <!-- Proximity wake lock turns the screen off near the ear during calls. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Foreground service keeps the process alive for the duration of a call so the
          recording can actually be stopped and saved when the call ends. -->
@@ -65,6 +67,11 @@
 
         <activity android:name=".ContactRecordingsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.calls.ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity android:name=".ContactSearchActivity"
             android:exported="false"

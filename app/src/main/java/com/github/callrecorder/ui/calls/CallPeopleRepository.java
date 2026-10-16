@@ -13,6 +13,9 @@ import java.util.Map;
 
 public class CallPeopleRepository {
 
+    /** Call log rows read for a full history; covers months of calls for most people. */
+    public static final int FULL_SCAN = 2000;
+
     public static List<CallPerson> loadPeople(Context context, int scanLimit) {
         List<CallHistoryItem> raw = CallHistoryRepository.loadRecent(context, scanLimit);
         ContactNameIndex names = ContactNameIndex.load(context);
@@ -89,6 +92,19 @@ public class CallPeopleRepository {
         List<CallPerson> ordered = new ArrayList<>(pinned);
         ordered.addAll(rest);
         return ordered;
+    }
+
+    /** Call history per number, keyed by {@link #normalize}. Reads the call log; call off the UI thread. */
+    public static Map<String, CallPerson> statsByNumber(Context context) {
+        Map<String, CallPerson> stats = new java.util.HashMap<>();
+        if (context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return stats;
+        }
+        for (CallPerson person : loadPeople(context, FULL_SCAN)) {
+            stats.put(normalize(person.getNumber()), person);
+        }
+        return stats;
     }
 
     public static String normalize(String number) {

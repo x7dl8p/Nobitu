@@ -12,8 +12,11 @@ import android.widget.EditText;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.github.callrecorder.databinding.ActivitySettingsDetailBinding;
+import com.github.callrecorder.telecom.CallRinger;
+import com.github.callrecorder.ui.calls.ScanModel;
 import com.github.callrecorder.util.DialerRoleHelper;
 import com.github.callrecorder.util.ThemeHelper;
+import com.github.callrecorder.util.Toasts;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 @SuppressLint("SetTextI18n")
@@ -99,8 +102,66 @@ public class SettingsDetailActivity extends AppCompatActivity {
         binding.groupCalls.btnDefaultDialer.setOnClickListener(v -> DialerRoleHelper.request(this));
         binding.groupCalls.btnWhitelist.setOnClickListener(v ->
                 startActivity(new Intent(this, WhitelistActivity.class)));
+        binding.groupCalls.switchVolumeSilence.setChecked(
+                prefs.getBoolean(CallRinger.PREF_VOLUME_SILENCE, true));
+        binding.groupCalls.switchVolumeSilence.setOnCheckedChangeListener((v, checked) ->
+                prefs.edit().putBoolean(CallRinger.PREF_VOLUME_SILENCE, checked).apply());
+
+        binding.groupCalls.switchScan.setChecked(prefs.getBoolean(ScanModel.PREF_ENABLED, true));
+        binding.groupCalls.switchScan.setOnCheckedChangeListener((v, checked) ->
+                prefs.edit().putBoolean(ScanModel.PREF_ENABLED, checked).apply());
+        binding.groupCalls.btnScanDownload.setOnClickListener(v -> downloadScanModel());
+        binding.groupCalls.rowScan.setOnLongClickListener(v -> {
+            if (!ScanModel.isDownloaded(this)) return false;
+            confirmRemoveScanModel();
+            return true;
+        });
+        renderScanRow(false);
+        ScanModel.refresh(this, () -> renderScanRow(false));
         refreshDialerRow();
         refreshWhitelistCount();
+    }
+
+    private void renderScanRow(boolean downloading) {
+        if (isFinishing() || isDestroyed()) return;
+        boolean ready = ScanModel.isDownloaded(this);
+        binding.groupCalls.switchScan.setVisibility(ready ? View.VISIBLE : View.GONE);
+        binding.groupCalls.btnScanDownload.setVisibility(ready ? View.GONE : View.VISIBLE);
+        binding.groupCalls.btnScanDownload.setEnabled(!downloading);
+        if (ready) {
+            binding.groupCalls.textScanStatus.setText("Downloaded · hold to remove");
+        } else if (!downloading) {
+            binding.groupCalls.textScanStatus.setText("Read numbers from photos · needs a download");
+        }
+    }
+
+    private void confirmRemoveScanModel() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Remove number scanner?")
+                .setMessage("The camera button is hidden until you download it again.")
+                .setPositiveButton("Remove", (d, w) ->
+                        ScanModel.remove(this, () -> renderScanRow(false)))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void downloadScanModel() {
+        binding.groupCalls.textScanStatus.setText("Downloading…");
+        renderScanRow(true);
+        ScanModel.download(this, new ScanModel.Listener() {
+            @Override
+            public void onProgress(int percent) {
+                runOnUiThread(() -> binding.groupCalls.textScanStatus.setText("Downloading " + percent + "%"));
+            }
+
+            @Override
+            public void onDone(boolean ready) {
+                runOnUiThread(() -> {
+                    if (!ready) Toasts.show(SettingsDetailActivity.this, "Download failed");
+                    renderScanRow(false);
+                });
+            }
+        });
     }
 
     private void bindAppearance() {
