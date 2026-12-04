@@ -833,6 +833,9 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         binding.panelSettings.navAppearance.setOnClickListener(v ->
                 openSettingsSection(SettingsDetailActivity.SECTION_APPEARANCE));
 
+        binding.panelSettings.navContacts.setOnClickListener(v ->
+                startActivity(new Intent(this, ContactsToolsActivity.class)));
+
         binding.panelSettings.navPermissions.setOnClickListener(v -> {
             Intent intent = new Intent(this, PermissionsActivity.class);
             intent.putExtra(PermissionsActivity.EXTRA_FROM_SETTINGS, true);

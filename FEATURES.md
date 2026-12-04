@@ -40,6 +40,15 @@ The first thing you see. Your call history, deduplicated into one row per person
 - The person icon opens the system contact editor, already filled in with whatever you typed.
 - Calls go out through Telecom, so your default SIM setting is respected and dual SIM phones still get the picker.
 
+## Contacts tools
+
+Settings, Contacts.
+
+- Export every contact to one `.vcf` file you pick the location of.
+- Import a `.vcf` file. Contacts whose number is already saved are skipped, so importing twice is safe.
+- Merge duplicates: finds contacts that share a number (any format or country prefix) or have the exact same name, shows a preview, then joins them. Nothing is deleted, and the contacts app can split them again.
+- Needs the Contacts permission (read and write), asked the first time you use a tool.
+
 ## Recordings
 
 <img src="public/screenshots/recordings.png" width="300" alt="Recordings">
