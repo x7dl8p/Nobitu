@@ -58,6 +58,7 @@ import com.github.callrecorder.databinding.MainActivityBinding;
 import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.recorder.RecordingNotificationManager;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
+import com.github.callrecorder.ui.recordings.RecordingCache;
 import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
@@ -613,6 +614,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             }
         });
         binding.panelRecordings.recyclerRecordings.setAdapter(adapter);
+        seedRecordingsFromCache();
     }
 
     private void showInAppPlayer(RecordingItem item) {
@@ -960,23 +962,100 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         CallStateReceiver.setListener(null);
     }
 
+    private static final int FIRST_PAGE = 10;
+    private final java.util.concurrent.atomic.AtomicInteger recordingsLoadId =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    private File recordingsCacheFile() {
+        return new File(getCacheDir(), "recordings.tsv");
+    }
+
+    /** Shows the previous scan immediately, before the first fresh one finishes. */
+    private void seedRecordingsFromCache() {
+        List<RecordingItem> cached = RecordingCache.read(recordingsCacheFile());
+        if (!cached.isEmpty()) {
+            allRecordings.addAll(cached);
+            applyDateFilter();
+        }
+    }
+
+    /**
+     * Scans in the background and never blanks the list: the old items stay on screen, the ten
+     * newest are swapped in as soon as they are ready, then the rest follow.
+     */
     private void loadRecordings() {
         if (binding == null) return;
 
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
         String folder = saveFolder;
+        int loadId = recordingsLoadId.incrementAndGet();
 
         ioExecutor.execute(() -> {
-            List<RecordingItem> scanned = scanRecordings(folder);
+            List<String[]> rows = listRecordingRows(folder);
+            List<RecordingItem> newest = toItems(rows.subList(0, Math.min(FIRST_PAGE, rows.size())));
+            boolean everythingFits = rows.size() <= FIRST_PAGE;
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || binding == null) return;
+                if (loadId != recordingsLoadId.get() || isFinishing() || isDestroyed()
+                        || binding == null) return;
                 binding.panelRecordings.refreshRecordings.setRefreshing(false);
-                allRecordings.clear();
-                allRecordings.addAll(scanned);
-                applyDateFilter();
-                refreshHeatmap();
+                if (everythingFits || allRecordings.isEmpty()) {
+                    showRecordings(newest, everythingFits);
+                }
+            });
+            if (everythingFits) {
+                RecordingCache.write(recordingsCacheFile(), newest);
+                return;
+            }
+
+            List<RecordingItem> all = new ArrayList<>(newest);
+            all.addAll(toItems(rows.subList(FIRST_PAGE, rows.size())));
+            RecordingCache.write(recordingsCacheFile(), all);
+            runOnUiThread(() -> {
+                if (loadId != recordingsLoadId.get() || isFinishing() || isDestroyed()
+                        || binding == null) return;
+                showRecordings(all, true);
             });
         });
+    }
+
+    private void showRecordings(List<RecordingItem> items, boolean complete) {
+        allRecordings.clear();
+        allRecordings.addAll(items);
+        applyDateFilter();
+        if (complete) refreshHeatmap();
+    }
+
+    /** Raw rows {path, size, modifiedSeconds}, newest first. Cheap: no name lookups. */
+    private List<String[]> listRecordingRows(String folder) {
+        List<String[]> rows = new ArrayList<>();
+        for (String raw : ShellManager.listFiles(folder)) {
+            String[] parts = raw.split("\\|");
+            if (parts.length >= 3) rows.add(parts);
+        }
+        Collections.sort(rows, (a, b) -> Long.compare(parseLong(b[2]), parseLong(a[2])));
+        return rows;
+    }
+
+    private static long parseLong(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private List<RecordingItem> toItems(List<String[]> rows) {
+        List<RecordingItem> items = new ArrayList<>(rows.size());
+        for (String[] parts : rows) {
+            File file = new File(parts[0]);
+            long modifiedSec = parseLong(parts[2]);
+            long durationSec = parseLong(parts[1]) / 32000;
+            items.add(new RecordingItem(file, resolveCallerLabel(file.getName()),
+                    resolveDateLabel(file.getName(), modifiedSec),
+                    String.format(Locale.US, "%02d:%02d", durationSec / 60, durationSec % 60),
+                    modifiedSec * 1000));
+        }
+        return items;
     }
 
     private void setupDateFilter() {
@@ -1025,36 +1104,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         SimpleDateFormat day = new SimpleDateFormat("d MMM", Locale.US);
         if (rangeFrom.equals(rangeTo)) return day.format(new Date(rangeFrom));
         return day.format(new Date(rangeFrom)) + " – " + day.format(new Date(rangeTo));
-    }
-
-    private List<RecordingItem> scanRecordings(String folder) {
-        List<RecordingItem> items = new ArrayList<>();
-        for (String raw : ShellManager.listFiles(folder)) {
-            String[] parts = raw.split("\\|");
-            if (parts.length >= 3) {
-                File file = new File(parts[0]);
-                String name = file.getName();
-                long size = 0;
-                long modifiedSec = 0;
-                try {
-                    size = Long.parseLong(parts[1]);
-                    modifiedSec = Long.parseLong(parts[2]);
-                } catch (Exception ignored) {}
-
-                String caller = resolveCallerLabel(name);
-                String dateStr = resolveDateLabel(name, modifiedSec);
-
-                long durationSec = size / 32000;
-                long min = durationSec / 60;
-                long sec = durationSec % 60;
-                String durationFormatted = String.format(Locale.US, "%02d:%02d", min, sec);
-
-                items.add(new RecordingItem(file, caller, dateStr,
-                        durationFormatted, modifiedSec * 1000));
-            }
-        }
-        Collections.sort(items, (a, b) -> Long.compare(b.getTimestampMs(), a.getTimestampMs()));
-        return items;
     }
 
     private static final Pattern FILE_DATE_PATTERN =

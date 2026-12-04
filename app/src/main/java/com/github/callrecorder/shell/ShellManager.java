@@ -149,7 +149,9 @@ public class ShellManager {
 
     private static java.util.List<String> listFilesViaShell(String targetDir) {
         java.util.List<String> fileList = new java.util.ArrayList<>();
-        String cmd = "mkdir -p " + targetDir + " && for f in " + targetDir + "/*.wav; do [ -f \"$f\" ] && echo \"$f|$(stat -c %s \"$f\")|$(stat -c %Y \"$f\")\"; done";
+        // One find + one stat for the whole folder instead of two processes per file.
+        String cmd = "mkdir -p " + targetDir + " && find " + targetDir
+                + " -maxdepth 1 -type f -name '*.wav' -exec stat -c '%n|%s|%Y' {} +";
         String result = runCommand(cmd);
         if (result != null && !result.trim().isEmpty() && !result.startsWith("ERROR") && !result.startsWith("Execution error")) {
             String[] lines = result.split("\n");
