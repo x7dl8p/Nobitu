@@ -179,6 +179,7 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn || offEarpiece);
         binding.labelControlSpeaker.setText(CallManager.hasExtraRoutes()
                 ? routeLabel(route) : "Speaker");
+        binding.iconControlSpeaker.setImageResource(routeIcon(route));
         syncRecording();
         updateProximity();
         muted = CallManager.isMuted();
@@ -359,6 +360,15 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         setUpKeypad();
     }
 
+    private static int routeIcon(int route) {
+        switch (route) {
+            case android.telecom.CallAudioState.ROUTE_BLUETOOTH: return R.drawable.ic_bluetooth_audio;
+            case android.telecom.CallAudioState.ROUTE_WIRED_HEADSET: return R.drawable.ic_headset;
+            case android.telecom.CallAudioState.ROUTE_EARPIECE: return R.drawable.ic_phone;
+            default: return R.drawable.ic_speaker;
+        }
+    }
+
     private static String routeLabel(int route) {
         switch (route) {
             case android.telecom.CallAudioState.ROUTE_SPEAKER: return "Speaker";
@@ -371,45 +381,68 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
     /** Lists earpiece, speaker, wired headset and each paired Bluetooth device. */
     @SuppressLint("MissingPermission")
     private void showAudioRoutePicker() {
-        final java.util.List<String> names = new java.util.ArrayList<>();
-        final java.util.List<Runnable> actions = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(
+                android.Manifest.permission.BLUETOOTH_CONNECT)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            // Without it Bluetooth devices can only be listed by a generic name.
+            requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, 0);
+        }
+
+        final List<String> names = new java.util.ArrayList<>();
+        final List<Runnable> actions = new java.util.ArrayList<>();
+        int checked = -1;
         int mask = CallManager.supportedRoutes();
+        int current = CallManager.currentRoute();
+
         if ((mask & android.telecom.CallAudioState.ROUTE_EARPIECE) != 0) {
+            if (current == android.telecom.CallAudioState.ROUTE_EARPIECE) checked = names.size();
             names.add("Phone earpiece");
             actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_EARPIECE));
         }
         if ((mask & android.telecom.CallAudioState.ROUTE_SPEAKER) != 0) {
+            if (current == android.telecom.CallAudioState.ROUTE_SPEAKER) checked = names.size();
             names.add("Speaker");
             actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_SPEAKER));
         }
         if ((mask & android.telecom.CallAudioState.ROUTE_WIRED_HEADSET) != 0) {
+            if (current == android.telecom.CallAudioState.ROUTE_WIRED_HEADSET) checked = names.size();
             names.add("Wired headset");
             actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_WIRED_HEADSET));
         }
         if ((mask & android.telecom.CallAudioState.ROUTE_BLUETOOTH) != 0) {
-            java.util.Collection<android.bluetooth.BluetoothDevice> devices = CallManager.bluetoothDevices();
+            boolean onBluetooth = current == android.telecom.CallAudioState.ROUTE_BLUETOOTH;
+            java.util.Collection<android.bluetooth.BluetoothDevice> devices =
+                    CallManager.bluetoothDevices();
+            android.bluetooth.BluetoothDevice active = CallManager.activeBluetoothDevice();
             if (devices.isEmpty()) {
+                if (onBluetooth) checked = names.size();
                 names.add("Bluetooth");
                 actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_BLUETOOTH));
             }
             for (android.bluetooth.BluetoothDevice device : devices) {
-                String name;
-                try {
-                    name = device.getName();
-                } catch (SecurityException e) {
-                    name = null;
-                }
-                names.add(name == null ? "Bluetooth device" : name);
+                if (onBluetooth && (active == null || active.equals(device))) checked = names.size();
+                names.add(bluetoothName(device));
                 actions.add(() -> CallManager.requestBluetoothDevice(device));
             }
         }
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Audio output")
-                .setItems(names.toArray(new String[0]), (d, which) -> {
+                .setSingleChoiceItems(names.toArray(new String[0]), checked, (dialog, which) -> {
                     actions.get(which).run();
-                    handler.postDelayed(() -> onCallsChanged(), 300);
+                    dialog.dismiss();
+                    handler.postDelayed(this::onCallsChanged, 300);
                 })
                 .show();
+    }
+
+    @SuppressLint("MissingPermission")
+    private static String bluetoothName(android.bluetooth.BluetoothDevice device) {
+        try {
+            String name = device.getName();
+            return name == null || name.isEmpty() ? "Bluetooth device" : name;
+        } catch (SecurityException e) {
+            return "Bluetooth device";
+        }
     }
 
     private void setActive(View button, ImageView icon, boolean active) {
