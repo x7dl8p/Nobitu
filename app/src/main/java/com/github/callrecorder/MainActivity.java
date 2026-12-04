@@ -932,11 +932,54 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         if (binding.panelCalls.getRoot().getVisibility() == View.VISIBLE) {
             loadCallPeople();
         }
+        startRecordingsWatcher();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        uiHandler.removeCallbacks(autoRefreshRecordings);
+        stopRecordingsWatcher();
+    }
+
+    private static final long AUTO_REFRESH_MS = 4000;
+    private android.os.FileObserver recordingsObserver;
+    private final Runnable autoRefreshRecordings = new Runnable() {
+        @Override
+        public void run() {
+            if (binding != null
+                    && binding.panelRecordings.getRoot().getVisibility() == View.VISIBLE
+                    && !binding.panelRecordings.refreshRecordings.isRefreshing()) {
+                loadRecordings();
+            }
+            uiHandler.postDelayed(this, AUTO_REFRESH_MS);
+        }
+    };
+    private final Runnable reloadRecordings = this::loadRecordings;
+
+    /** Reloads right away when a file is added or removed, with a poll as the fallback. */
+    private void startRecordingsWatcher() {
+        stopRecordingsWatcher();
+        recordingsObserver = new android.os.FileObserver(saveFolder,
+                android.os.FileObserver.CLOSE_WRITE | android.os.FileObserver.CREATE
+                        | android.os.FileObserver.DELETE | android.os.FileObserver.MOVED_TO
+                        | android.os.FileObserver.MOVED_FROM) {
+            @Override
+            public void onEvent(int event, String path) {
+                uiHandler.removeCallbacks(reloadRecordings);
+                uiHandler.postDelayed(reloadRecordings, 500);
+            }
+        };
+        recordingsObserver.startWatching();
+        uiHandler.removeCallbacks(autoRefreshRecordings);
+        uiHandler.postDelayed(autoRefreshRecordings, AUTO_REFRESH_MS);
+    }
+
+    private void stopRecordingsWatcher() {
+        if (recordingsObserver != null) {
+            recordingsObserver.stopWatching();
+            recordingsObserver = null;
+        }
     }
 
     @Override
@@ -949,6 +992,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             // Never registered: onCreate left early for onboarding.
         }
         uiHandler.removeCallbacks(reloadCalls);
+        uiHandler.removeCallbacks(reloadRecordings);
         ioExecutor.shutdownNow();
         statsExecutor.shutdownNow();
         Shizuku.removeBinderReceivedListener(BINDER_RECEIVED_LISTENER);
