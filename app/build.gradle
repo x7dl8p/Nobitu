@@ -13,8 +13,8 @@ android {
     namespace 'com.github.callrecorder'
     defaultConfig {
         applicationId "com.github.callrecorder"
-        versionCode 3
-        versionName "1.2.0"
+        versionCode 4
+        versionName "1.3.0"
         // NDK/CMake removed — we don't use JNI
         // Only ship English resources; drops library translations from resources.arsc.
         resConfigs "en"

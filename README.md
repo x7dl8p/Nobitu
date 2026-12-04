@@ -29,6 +29,22 @@ Full breakdown with screenshots: [FEATURES.md](FEATURES.md)
 
 On Xiaomi and other aggressive OEMs, grant autostart and turn off battery optimisation for Nobitu. Without them the system freezes the process and calls go unrecorded.
 
+## Verify a download
+
+Official APKs are signed with one key. Before installing, check the signer matches:
+
+```bash
+apksigner verify --print-certs Nobitu-<version>.apk
+```
+
+Signer certificate SHA-256 (must match exactly):
+
+```
+61:E9:C3:8F:CD:15:77:32:BC:7C:E7:2E:4D:D4:0F:58:1C:A1:22:B0:AA:D9:B1:15:DE:47:19:7A:5B:9C:44:05
+```
+
+If it differs, the APK was not built and signed by the maintainer. Do not install it. Each release also lists the APK's own SHA-256.
+
 ## Build
 
 ```bash
