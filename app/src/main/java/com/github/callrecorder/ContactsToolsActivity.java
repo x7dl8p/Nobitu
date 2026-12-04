@@ -1,6 +1,7 @@
 package com.github.callrecorder;
 
 import android.Manifest;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,16 +14,11 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.github.callrecorder.contact.ContactsExporter;
 import com.github.callrecorder.contact.ContactsImporter;
-import com.github.callrecorder.contact.DuplicateContacts;
-import com.github.callrecorder.contact.DuplicateGrouper;
 import com.github.callrecorder.databinding.ActivityContactsToolsBinding;
 import com.github.callrecorder.util.ThemeHelper;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -35,7 +31,6 @@ public class ContactsToolsActivity extends AppCompatActivity {
             Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
     private static final String[] VCARD_MIME_TYPES = {
             "text/x-vcard", "text/vcard", "text/directory", "application/octet-stream"};
-    private static final int PREVIEW_GROUPS = 12;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -62,7 +57,8 @@ public class ContactsToolsActivity extends AppCompatActivity {
                 () -> exportPicker.launch(defaultExportName())));
         binding.btnImport.setOnClickListener(v -> withPermissions(
                 () -> importPicker.launch(VCARD_MIME_TYPES)));
-        binding.btnMerge.setOnClickListener(v -> withPermissions(this::findDuplicates));
+        binding.btnMerge.setOnClickListener(v -> withPermissions(() ->
+                startActivity(new Intent(this, DuplicateContactsActivity.class))));
     }
 
     @Override
@@ -128,49 +124,6 @@ public class ContactsToolsActivity extends AppCompatActivity {
             return "Imported " + result.added + " contacts, skipped " + result.skipped
                     + " already saved.";
         });
-    }
-
-    private void findDuplicates() {
-        setBusy(true);
-        showStatus("Looking for duplicates…");
-        worker.execute(() -> {
-            List<DuplicateGrouper.Group> groups = DuplicateContacts.find(this);
-            mainHandler.post(() -> {
-                setBusy(false);
-                if (groups.isEmpty()) {
-                    showStatus("No duplicates found.");
-                } else {
-                    confirmMerge(groups);
-                }
-            });
-        });
-    }
-
-    private void confirmMerge(List<DuplicateGrouper.Group> groups) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(groups.size() + " duplicate groups")
-                .setMessage(describe(groups)
-                        + "\n\nMerging joins each group into one contact. Nothing is deleted, "
-                        + "and your contacts app can separate them again.")
-                .setPositiveButton("Merge all", (dialog, which) -> runTask("Merging…", () -> {
-                    DuplicateContacts.merge(this, groups);
-                    return "Merged " + groups.size() + " duplicate groups.";
-                }))
-                .setNegativeButton("Cancel", (dialog, which) -> showStatus("Merge cancelled."))
-                .show();
-    }
-
-    private static String describe(List<DuplicateGrouper.Group> groups) {
-        StringBuilder preview = new StringBuilder();
-        for (int i = 0; i < Math.min(groups.size(), PREVIEW_GROUPS); i++) {
-            preview.append("• ")
-                    .append(String.join("  +  ", new LinkedHashSet<>(groups.get(i).names)))
-                    .append('\n');
-        }
-        if (groups.size() > PREVIEW_GROUPS) {
-            preview.append("…and ").append(groups.size() - PREVIEW_GROUPS).append(" more");
-        }
-        return preview.toString().trim();
     }
 
     // ------------------------------------------------------------------------ plumbing

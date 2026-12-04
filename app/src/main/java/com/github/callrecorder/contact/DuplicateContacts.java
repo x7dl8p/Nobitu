@@ -35,15 +35,25 @@ public final class DuplicateContacts {
         return DuplicateGrouper.group(entries);
     }
 
-    public static void merge(Context context, List<DuplicateGrouper.Group> groups)
+    /**
+     * Joins the selected contacts of every mergeable group.
+     *
+     * @return how many groups were merged
+     */
+    public static int merge(Context context, List<DuplicateGrouper.Group> groups)
             throws RemoteException, OperationApplicationException {
         ContentResolver resolver = context.getContentResolver();
         ArrayList<ContentProviderOperation> operations = new ArrayList<>();
+        int merged = 0;
         for (DuplicateGrouper.Group group : groups) {
-            List<Long> rawIds = loadRawContactIds(resolver, group.contactIds);
+            if (!group.isMergeable()) {
+                continue;
+            }
+            List<Long> rawIds = loadRawContactIds(resolver, group.selected);
             for (int i = 1; i < rawIds.size(); i++) {
                 operations.add(keepTogether(rawIds.get(0), rawIds.get(i)));
             }
+            merged++;
             if (operations.size() >= MAX_BATCH_OPERATIONS) {
                 resolver.applyBatch(ContactsContract.AUTHORITY, operations);
                 operations.clear();
@@ -52,9 +62,11 @@ public final class DuplicateContacts {
         if (!operations.isEmpty()) {
             resolver.applyBatch(ContactsContract.AUTHORITY, operations);
         }
+        return merged;
     }
 
-    private static List<Long> loadRawContactIds(ContentResolver resolver, List<Long> contactIds) {
+    private static List<Long> loadRawContactIds(ContentResolver resolver,
+            Iterable<Long> contactIds) {
         List<Long> rawIds = new ArrayList<>();
         for (long contactId : contactIds) {
             try (Cursor cursor = resolver.query(ContactsContract.RawContacts.CONTENT_URI,

@@ -67,6 +67,9 @@
         <activity android:name=".ContactsToolsActivity"
             android:exported="false" />
 
+        <activity android:name=".DuplicateContactsActivity"
+            android:exported="false" />
+
         <activity android:name=".LogsActivity"
             android:exported="false" />
 
