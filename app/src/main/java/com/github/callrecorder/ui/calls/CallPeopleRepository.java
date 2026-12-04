@@ -50,6 +50,47 @@ public class CallPeopleRepository {
         return people;
     }
 
+    /** Newest call time already reflected in {@code people}, or 0 when there is none. */
+    public static long newestCallMs(List<CallPerson> people) {
+        long newest = 0;
+        for (CallPerson person : people) {
+            newest = Math.max(newest, person.getLastCallMs());
+        }
+        return newest;
+    }
+
+    /**
+     * Folds calls made since the last load into the people already known, so the full call log
+     * does not have to be read again. Counts grow by the number of new calls.
+     */
+    public static List<CallPerson> applyNewCalls(Context context, List<CallPerson> known,
+            List<CallHistoryItem> newCalls) {
+        if (newCalls.isEmpty()) {
+            return known;
+        }
+        ContactNameIndex names = ContactNameIndex.load(context);
+        Map<String, CallPerson> byKey = new LinkedHashMap<>();
+        for (CallPerson person : known) {
+            byKey.put(normalize(person.getNumber()), person);
+        }
+        // Oldest first so the final entry per person is the latest call.
+        for (int i = newCalls.size() - 1; i >= 0; i--) {
+            CallHistoryItem call = newCalls.get(i);
+            String key = normalize(call.getNumber());
+            if (key.isEmpty()) {
+                continue;
+            }
+            CallPerson old = byKey.get(key);
+            String name = old != null ? old.getName() : names.nameFor(call.getNumber());
+            int count = old == null ? 1 : old.getCallCount() + 1;
+            byKey.put(key, new CallPerson(name, call.getNumber(), call.getTimestampMs(),
+                    call.getCallType(), count));
+        }
+        List<CallPerson> merged = new ArrayList<>(byKey.values());
+        merged.sort(Comparator.comparingLong(CallPerson::getLastCallMs).reversed());
+        return merged;
+    }
+
     public static List<CallPerson> withMissingPins(Context context, List<CallPerson> people,
                                                    List<String> pinnedOrder) {
         List<CallPerson> result = new ArrayList<>(people);

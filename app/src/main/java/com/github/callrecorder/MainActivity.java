@@ -62,6 +62,8 @@ import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.shell.ShellManager;
 import com.github.callrecorder.ui.calls.CallPeopleCache;
+import com.github.callrecorder.ui.calls.CallHistoryItem;
+import com.github.callrecorder.ui.calls.CallHistoryRepository;
 import com.github.callrecorder.ui.calls.CallPeopleRepository;
 import com.github.callrecorder.ui.calls.TopContact;
 import com.github.callrecorder.ui.calls.TopContactsRepository;
@@ -99,7 +101,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private Long rangeFrom;
     private Long rangeTo;
     /** Calls shown before the full call-log scan finishes, so a call that just ended appears at once. */
-    private static final int RECENT_CALLS_FIRST = 20;
 
     private int currentTab = R.id.nav_calls;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -408,7 +409,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         refresh.setColorSchemeColors(MaterialColors.getColor(refresh, androidx.appcompat.R.attr.colorPrimary));
         refresh.setProgressBackgroundColorSchemeColor(MaterialColors.getColor(refresh,
                 com.google.android.material.R.attr.colorSurfaceContainerHigh));
-        refresh.setOnRefreshListener(() -> loadCallPeople());
+        refresh.setOnRefreshListener(() -> loadCallPeople(true));
 
         SwipeRefreshLayout refreshRec = binding.panelRecordings.refreshRecordings;
         refreshRec.setColorSchemeColors(MaterialColors.getColor(refreshRec, androidx.appcompat.R.attr.colorPrimary));
@@ -440,8 +441,15 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
-    /** Reloads from the system call log. The refresh spinner only shows when the user pulls. */
+    /**
+     * Shows the last known state at once, then asks the call log only for calls newer than that.
+     * The whole log is read only the first time and when the user pulls to refresh.
+     */
     private void loadCallPeople() {
+        loadCallPeople(false);
+    }
+
+    private void loadCallPeople(boolean fullScan) {
         if (binding == null) return;
         if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != PERMISSION_GRANTED) {
             binding.panelCalls.refreshCalls.setRefreshing(false);
@@ -457,30 +465,26 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             binding.panelCalls.recyclerCalls.setVisibility(View.VISIBLE);
         }
 
+        final List<CallPerson> known = new ArrayList<>(callPeople);
         ioExecutor.execute(() -> {
-            // The most recent calls first, so a call that just ended shows up right away.
-            List<CallPerson> recent = CallPeopleRepository.loadPeople(this, RECENT_CALLS_FIRST);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || binding == null) return;
-                List<CallPerson> merged = mergeRecent(recent, new ArrayList<>(callPeople));
-                callPeople.clear();
-                callPeople.addAll(CallPeopleRepository.applyPinning(merged, pinStore.getOrder()));
-                callsAdapter.notifyDataSetChanged();
-                if (!callPeople.isEmpty()) {
-                    binding.panelCalls.emptyCalls.setVisibility(View.GONE);
-                    binding.panelCalls.recyclerCalls.setVisibility(View.VISIBLE);
-                }
-            });
-
-            List<CallPerson> scanned = CallPeopleRepository.loadPeople(this, CallPeopleRepository.FULL_SCAN);
-            final List<CallPerson> people =
-                    CallPeopleRepository.withMissingPins(this, scanned, pinStore.getOrder());
+            List<CallPerson> people;
+            if (fullScan || known.isEmpty()) {
+                List<CallPerson> scanned =
+                        CallPeopleRepository.loadPeople(this, CallPeopleRepository.FULL_SCAN);
+                people = CallPeopleRepository.withMissingPins(this, scanned, pinStore.getOrder());
+            } else {
+                List<CallHistoryItem> fresh = CallHistoryRepository.loadSince(
+                        this, CallPeopleRepository.newestCallMs(known));
+                people = CallPeopleRepository.applyNewCalls(this, known, fresh);
+            }
+            final List<CallPerson> ordered =
+                    CallPeopleRepository.applyPinning(people, pinStore.getOrder());
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || binding == null) return;
                 callPeople.clear();
-                callPeople.addAll(CallPeopleRepository.applyPinning(people, pinStore.getOrder()));
+                callPeople.addAll(ordered);
                 CALL_PEOPLE_CACHE.clear();
-                CALL_PEOPLE_CACHE.addAll(callPeople);
+                CALL_PEOPLE_CACHE.addAll(ordered);
                 callsAdapter.resetPaging();
                 callsAdapter.notifyDataSetChanged();
                 binding.panelCalls.refreshCalls.setRefreshing(false);
@@ -489,7 +493,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 binding.panelCalls.emptyCalls.setVisibility(empty ? View.VISIBLE : View.GONE);
                 binding.panelCalls.recyclerCalls.setVisibility(empty ? View.GONE : View.VISIBLE);
             });
-            CallPeopleCache.write(this, CallPeopleRepository.applyPinning(people, pinStore.getOrder()));
+            CallPeopleCache.write(this, ordered);
         });
     }
 
@@ -538,28 +542,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                     uiHandler.postDelayed(reloadCalls, 300);
                 }
             };
-
-    /**
-     * Puts the freshly read recent calls on top of the list already shown. Counts from the short
-     * scan are partial, so the larger known count is kept until the full scan replaces everything.
-     */
-    private static List<CallPerson> mergeRecent(List<CallPerson> recent, List<CallPerson> shown) {
-        Map<String, CallPerson> byKey = new LinkedHashMap<>();
-        for (CallPerson person : shown) {
-            byKey.put(CallPeopleRepository.normalize(person.getNumber()), person);
-        }
-        for (CallPerson fresh : recent) {
-            String key = CallPeopleRepository.normalize(fresh.getNumber());
-            CallPerson old = byKey.get(key);
-            int count = old == null ? fresh.getCallCount()
-                    : Math.max(old.getCallCount(), fresh.getCallCount());
-            byKey.put(key, new CallPerson(fresh.getName(), fresh.getNumber(),
-                    fresh.getLastCallMs(), fresh.getLastCallType(), count));
-        }
-        List<CallPerson> merged = new ArrayList<>(byKey.values());
-        merged.sort((a, b) -> Long.compare(b.getLastCallMs(), a.getLastCallMs()));
-        return merged;
-    }
 
     private void applyPinning() {
         List<CallPerson> reordered = CallPeopleRepository.applyPinning(

@@ -10,6 +10,17 @@ import java.util.List;
 public class CallHistoryRepository {
 
     public static List<CallHistoryItem> loadRecent(Context context, int limit) {
+        return query(context, null, null, limit);
+    }
+
+    /** Only calls after {@code sinceMs}; a cheap query that touches just the new rows. */
+    public static List<CallHistoryItem> loadSince(Context context, long sinceMs) {
+        return query(context, CallLog.Calls.DATE + " > ?",
+                new String[]{String.valueOf(sinceMs)}, Integer.MAX_VALUE);
+    }
+
+    private static List<CallHistoryItem> query(Context context, String selection,
+            String[] selectionArgs, int limit) {
         List<CallHistoryItem> items = new ArrayList<>();
 
         String[] projection = new String[]{
@@ -22,8 +33,8 @@ public class CallHistoryRepository {
         try (Cursor cursor = context.getContentResolver().query(
                 CallLog.Calls.CONTENT_URI,
                 projection,
-                null,
-                null,
+                selection,
+                selectionArgs,
                 CallLog.Calls.DATE + " DESC")) {
 
             if (cursor == null) {
