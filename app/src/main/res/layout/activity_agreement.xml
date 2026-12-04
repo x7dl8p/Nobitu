@@ -55,7 +55,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:lineSpacingExtra="4dp"
-                android:text="You are responsible for complying with local call-recording laws. Consent may be required.\n\nRecording behavior can vary by device and OEM. Use at your own risk.\n\nRecordings stay on this device. Nobitu does not upload your audio.\n\nShizuku is used locally to run the recording service."
+                android:text="⚠ IMPORTANT – READ CAREFULLY\n\nCall recording is regulated or illegal in many countries and states. Some require the consent of ALL parties on the call. Recording without consent can lead to criminal and civil liability.\n\nYou alone are responsible for how you use this app. Always inform the other person and obtain their consent before recording.\n\nNever record, share or publish a call to harass, blackmail, defraud or violate anyone\'s privacy. Do not share recordings without permission.\n\nThe developer is not liable for any misuse, legal consequences, missed or failed recordings, data loss, or damage to your device.\n\nRecording may not work on every device or Android version, and may produce silent or one-sided audio. The app is provided &quot;as is&quot;, with no warranty. Use at your own risk.\n\nRecordings stay on this device. Nobitu does not upload your audio.\n\nShizuku is used locally to run the recording service."
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </ScrollView>
@@ -78,7 +78,7 @@
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:enabled="false"
-        android:text="Wait 5s"
+        android:text="Wait 3s"
         app:cornerRadius="28dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

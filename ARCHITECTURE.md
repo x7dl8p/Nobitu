@@ -140,7 +140,7 @@ Themes are applied in `onCreate()` before calling `super.onCreate()` via `Applic
 
 ### 6.1. Build Command
 ```bash
-cd /home/x7dl8p/working-space/callrecorder
+cd /path/to/Nobitu
 ./gradlew assembleDebug
 ```
 APK output location: `app/build/outputs/apk/debug/app-debug.apk`

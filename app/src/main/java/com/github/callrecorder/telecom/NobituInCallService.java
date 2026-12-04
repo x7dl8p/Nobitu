@@ -67,6 +67,7 @@ public class NobituInCallService extends InCallService {
             }
         }
         refreshNotification();
+        CallManager.audioStateChanged();
     }
 
     /** Keeps the ongoing-call notification in sync with the primary call. */

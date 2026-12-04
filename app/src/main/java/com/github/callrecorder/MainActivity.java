@@ -326,6 +326,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         if (isFinishing() || isDestroyed() || binding == null) return;
         if (itemId == R.id.nav_calls) {
             loadCallPeople();
+        } else if (itemId == R.id.nav_recordings) {
+            loadRecordings();
         } else if (itemId == R.id.nav_dashboard) {
             refreshDashboard();
         }
@@ -408,6 +410,12 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         refresh.setProgressBackgroundColorSchemeColor(MaterialColors.getColor(refresh,
                 com.google.android.material.R.attr.colorSurfaceContainerHigh));
         refresh.setOnRefreshListener(() -> loadCallPeople());
+
+        SwipeRefreshLayout refreshRec = binding.panelRecordings.refreshRecordings;
+        refreshRec.setColorSchemeColors(MaterialColors.getColor(refreshRec, androidx.appcompat.R.attr.colorPrimary));
+        refreshRec.setProgressBackgroundColorSchemeColor(MaterialColors.getColor(refreshRec,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh));
+        refreshRec.setOnRefreshListener(this::loadRecordings);
 
         binding.btnToolbarSearch.setOnClickListener(v ->
                 startActivity(new Intent(this, ContactSearchActivity.class)));
@@ -959,6 +967,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             List<RecordingItem> scanned = scanRecordings(folder);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || binding == null) return;
+                binding.panelRecordings.refreshRecordings.setRefreshing(false);
                 allRecordings.clear();
                 allRecordings.addAll(scanned);
                 applyDateFilter();

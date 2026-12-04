@@ -261,6 +261,60 @@ public final class CallManager {
         }
     }
 
+    /** Routes the current call can use (earpiece, speaker, wired headset, Bluetooth). */
+    public static int supportedRoutes() {
+        android.telecom.CallAudioState state = audioState();
+        return state == null ? 0 : state.getSupportedRouteMask();
+    }
+
+    public static int currentRoute() {
+        android.telecom.CallAudioState state = audioState();
+        return state == null ? android.telecom.CallAudioState.ROUTE_EARPIECE : state.getRoute();
+    }
+
+    /** True when anything besides earpiece and speaker is available. */
+    public static boolean hasExtraRoutes() {
+        int extra = android.telecom.CallAudioState.ROUTE_BLUETOOTH
+                | android.telecom.CallAudioState.ROUTE_WIRED_HEADSET;
+        return (supportedRoutes() & extra) != 0;
+    }
+
+    public static java.util.Collection<android.bluetooth.BluetoothDevice> bluetoothDevices() {
+        android.telecom.CallAudioState state = audioState();
+        if (state == null || android.os.Build.VERSION.SDK_INT < 28) {
+            return java.util.Collections.emptyList();
+        }
+        return state.getSupportedBluetoothDevices();
+    }
+
+    public static android.bluetooth.BluetoothDevice activeBluetoothDevice() {
+        android.telecom.CallAudioState state = audioState();
+        if (state == null || android.os.Build.VERSION.SDK_INT < 28) {
+            return null;
+        }
+        return state.getActiveBluetoothDevice();
+    }
+
+    public static void setRoute(int route) {
+        if (service != null) {
+            service.setAudioRoute(route);
+        }
+    }
+
+    public static void requestBluetoothDevice(android.bluetooth.BluetoothDevice device) {
+        if (service != null && android.os.Build.VERSION.SDK_INT >= 28) {
+            service.requestBluetoothAudio(device);
+        }
+    }
+
+    public static void audioStateChanged() {
+        notifyListener();
+    }
+
+    private static android.telecom.CallAudioState audioState() {
+        return service == null ? null : service.getCallAudioState();
+    }
+
     private static Call firstWithState(int state) {
         for (Call call : calls) {
             if (call.getState() == state) {

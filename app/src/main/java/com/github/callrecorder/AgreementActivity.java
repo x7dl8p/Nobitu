@@ -15,7 +15,7 @@ public class AgreementActivity extends AppCompatActivity {
 
     private ActivityAgreementBinding binding;
     private SharedPreferences prefs;
-    private int secondsRemaining = 5;
+    private int secondsRemaining = 3;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean timerFinished = false;
 
@@ -50,7 +50,7 @@ public class AgreementActivity extends AppCompatActivity {
             finish();
         });
 
-        binding.btnAccept.setText("Wait 5s");
+        binding.btnAccept.setText("Wait 3s");
         handler.postDelayed(countdownRunnable, 1000);
     }
 

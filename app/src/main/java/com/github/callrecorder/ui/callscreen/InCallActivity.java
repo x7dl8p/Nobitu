@@ -173,7 +173,12 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
 
     private void syncToggles(Call call) {
         speakerOn = CallManager.isSpeakerOn();
-        setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn);
+        int route = CallManager.currentRoute();
+        boolean offEarpiece = CallManager.hasExtraRoutes()
+                && route != android.telecom.CallAudioState.ROUTE_EARPIECE;
+        setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn || offEarpiece);
+        binding.labelControlSpeaker.setText(CallManager.hasExtraRoutes()
+                ? routeLabel(route) : "Speaker");
         syncRecording();
         updateProximity();
         muted = CallManager.isMuted();
@@ -325,6 +330,10 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         });
 
         binding.controlSpeaker.setOnClickListener(v -> {
+            if (CallManager.hasExtraRoutes()) {
+                showAudioRoutePicker();
+                return;
+            }
             speakerOn = !speakerOn;
             CallManager.setSpeaker(speakerOn);
             setActive(binding.controlSpeaker, binding.iconControlSpeaker, speakerOn);
@@ -348,6 +357,59 @@ public class InCallActivity extends AppCompatActivity implements CallManager.Lis
         binding.btnSwap.setOnClickListener(v -> CallManager.swap());
 
         setUpKeypad();
+    }
+
+    private static String routeLabel(int route) {
+        switch (route) {
+            case android.telecom.CallAudioState.ROUTE_SPEAKER: return "Speaker";
+            case android.telecom.CallAudioState.ROUTE_BLUETOOTH: return "Bluetooth";
+            case android.telecom.CallAudioState.ROUTE_WIRED_HEADSET: return "Headset";
+            default: return "Phone";
+        }
+    }
+
+    /** Lists earpiece, speaker, wired headset and each paired Bluetooth device. */
+    @SuppressLint("MissingPermission")
+    private void showAudioRoutePicker() {
+        final java.util.List<String> names = new java.util.ArrayList<>();
+        final java.util.List<Runnable> actions = new java.util.ArrayList<>();
+        int mask = CallManager.supportedRoutes();
+        if ((mask & android.telecom.CallAudioState.ROUTE_EARPIECE) != 0) {
+            names.add("Phone earpiece");
+            actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_EARPIECE));
+        }
+        if ((mask & android.telecom.CallAudioState.ROUTE_SPEAKER) != 0) {
+            names.add("Speaker");
+            actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_SPEAKER));
+        }
+        if ((mask & android.telecom.CallAudioState.ROUTE_WIRED_HEADSET) != 0) {
+            names.add("Wired headset");
+            actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_WIRED_HEADSET));
+        }
+        if ((mask & android.telecom.CallAudioState.ROUTE_BLUETOOTH) != 0) {
+            java.util.Collection<android.bluetooth.BluetoothDevice> devices = CallManager.bluetoothDevices();
+            if (devices.isEmpty()) {
+                names.add("Bluetooth");
+                actions.add(() -> CallManager.setRoute(android.telecom.CallAudioState.ROUTE_BLUETOOTH));
+            }
+            for (android.bluetooth.BluetoothDevice device : devices) {
+                String name;
+                try {
+                    name = device.getName();
+                } catch (SecurityException e) {
+                    name = null;
+                }
+                names.add(name == null ? "Bluetooth device" : name);
+                actions.add(() -> CallManager.requestBluetoothDevice(device));
+            }
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Audio output")
+                .setItems(names.toArray(new String[0]), (d, which) -> {
+                    actions.get(which).run();
+                    handler.postDelayed(() -> onCallsChanged(), 300);
+                })
+                .show();
     }
 
     private void setActive(View button, ImageView icon, boolean active) {
