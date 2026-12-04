@@ -55,6 +55,7 @@ import com.github.callrecorder.databinding.MainActivityBinding;
 import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.recorder.RecordingNotificationManager;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
+import com.google.android.material.navigation.NavigationBarView;
 import com.github.callrecorder.ui.recordings.RecordingStore;
 import com.github.callrecorder.ui.recordings.RecordingSync;
 import com.github.callrecorder.ui.recordings.RecordingItem;
@@ -114,7 +115,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                         ArrayList<String> numbers = data == null ? null
                                 : data.getStringArrayListExtra(ScanActivity.EXTRA_NUMBERS);
                         if (numbers == null || numbers.isEmpty()) return;
-                        binding.bottomNav.setSelectedItemId(R.id.nav_calls);
+                        navBar().setSelectedItemId(R.id.nav_calls);
                         ScanResultsSheet.show(this, numbers);
                     });
 
@@ -281,22 +282,27 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         }
     }
 
+    /** The tab bar: a bottom bar in portrait, a side rail in landscape. */
+    private NavigationBarView navBar() {
+        return (NavigationBarView) (View) binding.bottomNav;
+    }
+
     private void setupBottomNavigation() {
-        binding.bottomNav.setOnItemSelectedListener(item -> {
+        navBar().setOnItemSelectedListener(item -> {
             int id = item.getItemId();
             showTab(id);
             springIcon(id);
-            binding.bottomNav.postDelayed(() -> refreshTabData(id), 260);
+            navBar().postDelayed(() -> refreshTabData(id), 260);
             return true;
         });
-        binding.bottomNav.setSelectedItemId(R.id.nav_calls);
+        navBar().setSelectedItemId(R.id.nav_calls);
     }
 
     private static final TimeInterpolator SPRING = input ->
             (float) (1 - Math.exp(-5 * input) * Math.cos(9 * input));
 
     private void springIcon(int itemId) {
-        View item = binding.bottomNav.findViewById(itemId);
+        View item = navBar().findViewById(itemId);
         if (item == null) return;
         View icon = item.findViewById(com.google.android.material.R.id.navigation_bar_item_icon_view);
         if (icon == null) return;
@@ -796,14 +802,18 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     private static final int NAV_HEIGHT_UNLABELLED_DP = Math.round(NAV_HEIGHT_LABELLED_DP * 0.70f);
 
     private void applyNavLabelVisibility(boolean showLabels) {
-        binding.bottomNav.setLabelVisibilityMode(showLabels
-                ? com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
-                : com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED);
+        navBar().setLabelVisibilityMode(showLabels
+                ? NavigationBarView.LABEL_VISIBILITY_LABELED
+                : NavigationBarView.LABEL_VISIBILITY_UNLABELED);
 
+        // The landscape rail fills the height; only the bottom bar has a height to adjust.
+        if (navBar() instanceof com.google.android.material.navigationrail.NavigationRailView) {
+            return;
+        }
         int heightDp = showLabels ? NAV_HEIGHT_LABELLED_DP : NAV_HEIGHT_UNLABELLED_DP;
-        ViewGroup.LayoutParams params = binding.bottomNav.getLayoutParams();
+        ViewGroup.LayoutParams params = navBar().getLayoutParams();
         params.height = Math.round(heightDp * getResources().getDisplayMetrics().density);
-        binding.bottomNav.setLayoutParams(params);
+        navBar().setLayoutParams(params);
     }
 
     private void setupSettingsPanel() {
