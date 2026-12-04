@@ -251,6 +251,25 @@ public class ShellManager {
         return total;
     }
 
+    /** @return {sizeBytes, modifiedSeconds} for one file, or null if it cannot be read. */
+    public static long[] statFile(String path) {
+        if (isShellAvailable()) {
+            String out = runCommand("stat -c '%s|%Y' \"" + path + "\"");
+            if (out != null && succeeded(out)) {
+                String[] parts = out.trim().split("\\|");
+                try {
+                    if (parts.length == 2) {
+                        return new long[]{Long.parseLong(parts[0]), Long.parseLong(parts[1])};
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Fall through to the direct read.
+                }
+            }
+        }
+        File file = new File(path);
+        return file.isFile() ? new long[]{file.length(), file.lastModified() / 1000} : null;
+    }
+
     public static boolean deleteFile(String path) {
         if (isShellAvailable() && succeeded(runCommand("rm \"" + path + "\""))) {
             return true;

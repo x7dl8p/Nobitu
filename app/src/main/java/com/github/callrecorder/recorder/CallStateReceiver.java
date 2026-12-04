@@ -21,6 +21,8 @@ import java.util.Locale;
 import rikka.shizuku.Shizuku;
 import com.github.callrecorder.contact.ContactResolver;
 import com.github.callrecorder.shell.ShellManager;
+import com.github.callrecorder.ui.recordings.RecordingLabels;
+import com.github.callrecorder.ui.recordings.RecordingStore;
 import com.github.callrecorder.util.LogStore;
 
 public class CallStateReceiver extends BroadcastReceiver {
@@ -279,6 +281,7 @@ public class CallStateReceiver extends BroadcastReceiver {
                 toast(appContext, skipReason + ", not saved");
                 Log.d(TAG, "Discarded recording (" + skipReason + "): " + fileName);
             } else {
+                indexSavedRecording(appContext, fullPath);
                 toast(appContext, "Recording saved");
                 RecordingNotificationManager.showSavedNotification(appContext, fullPath, fileName);
                 if (stateListener != null) {
@@ -288,6 +291,16 @@ public class CallStateReceiver extends BroadcastReceiver {
 
             RecordingService.stop(appContext);
         }).start();
+    }
+
+    /** Adds the new file to the local index so the list already has it when the toast shows. */
+    private static void indexSavedRecording(Context context, String fullPath) {
+        long[] stat = ShellManager.statFile(fullPath);
+        if (stat == null) {
+            return;
+        }
+        RecordingStore.get(context).upsert(
+                RecordingLabels.build(context, new java.io.File(fullPath), stat[0], stat[1]));
     }
 
     private static String skipReason(int[] info) {

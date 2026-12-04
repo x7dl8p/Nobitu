@@ -11,13 +11,8 @@ import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,6 +23,8 @@ import com.github.callrecorder.ui.calls.CallPerson;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
 import com.github.callrecorder.ui.recordings.RecordingItem;
+import com.github.callrecorder.ui.recordings.RecordingStore;
+import com.github.callrecorder.ui.recordings.RecordingSync;
 import com.github.callrecorder.util.ThemeHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -36,9 +33,6 @@ public class ContactRecordingsActivity extends AppCompatActivity {
 
     public static final String EXTRA_NUMBER = "number";
     public static final String EXTRA_NAME = "name";
-
-    private static final SimpleDateFormat DISPLAY_DATE =
-            new SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US);
 
     private ActivityContactRecordingsBinding binding;
     private final List<RecordingItem> items = new ArrayList<>();
@@ -119,31 +113,14 @@ public class ContactRecordingsActivity extends AppCompatActivity {
         if (key.isEmpty()) {
             return found;
         }
-
-        for (String raw : ShellManager.listFiles(folder)) {
-            String[] parts = raw.split("\\|");
-            if (parts.length < 3) continue;
-
-            File file = new File(parts[0]);
-            if (!CallPeopleRepository.normalize(file.getName()).contains(key)) {
-                continue;
-            }
-
-            long size = 0;
-            long modifiedSec = 0;
-            try {
-                size = Long.parseLong(parts[1]);
-                modifiedSec = Long.parseLong(parts[2]);
-            } catch (Exception ignored) {}
-
-            long durationSec = size / 32000;
-            String duration = String.format(Locale.US, "%02d:%02d", durationSec / 60, durationSec % 60);
-            String dateStr = modifiedSec > 0 ? DISPLAY_DATE.format(new Date(modifiedSec * 1000)) : "";
-
-            found.add(new RecordingItem(file, file.getName(), dateStr, duration, modifiedSec * 1000));
+        if (!RecordingSync.isSynced(this, folder)) {
+            RecordingSync.sync(this, folder);
         }
-
-        Collections.sort(found, (a, b) -> Long.compare(b.getTimestampMs(), a.getTimestampMs()));
+        for (RecordingItem item : RecordingStore.get(this).all()) {
+            if (CallPeopleRepository.normalize(item.getFile().getName()).contains(key)) {
+                found.add(item);
+            }
+        }
         return found;
     }
 
@@ -153,6 +130,7 @@ public class ContactRecordingsActivity extends AppCompatActivity {
                 .setMessage("Permanently delete this recording?")
                 .setPositiveButton("Delete", (dialog, which) -> {
                     if (ShellManager.deleteFile(item.getFile().getAbsolutePath())) {
+                        RecordingStore.get(this).delete(item.getFile().getAbsolutePath());
                         Toasts.show(this, "Recording deleted");
                         load();
                     } else {

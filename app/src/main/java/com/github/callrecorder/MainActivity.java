@@ -47,18 +47,16 @@ import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import rikka.shizuku.Shizuku;
-import com.github.callrecorder.contact.ContactResolver;
 import com.github.callrecorder.databinding.DialogAboutBinding;
 import com.github.callrecorder.databinding.ItemTopContactBinding;
 import com.github.callrecorder.databinding.MainActivityBinding;
 import com.github.callrecorder.recorder.CallStateReceiver;
 import com.github.callrecorder.recorder.RecordingNotificationManager;
 import com.github.callrecorder.ui.recordings.RecordingAdapter;
-import com.github.callrecorder.ui.recordings.RecordingCache;
+import com.github.callrecorder.ui.recordings.RecordingStore;
+import com.github.callrecorder.ui.recordings.RecordingSync;
 import com.github.callrecorder.ui.recordings.RecordingItem;
 import com.github.callrecorder.ui.recordings.DateRangePickerBottomSheet;
 import com.github.callrecorder.ui.recordings.PlayerBottomSheetDialog;
@@ -416,7 +414,7 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         refreshRec.setColorSchemeColors(MaterialColors.getColor(refreshRec, androidx.appcompat.R.attr.colorPrimary));
         refreshRec.setProgressBackgroundColorSchemeColor(MaterialColors.getColor(refreshRec,
                 com.google.android.material.R.attr.colorSurfaceContainerHigh));
-        refreshRec.setOnRefreshListener(this::loadRecordings);
+        refreshRec.setOnRefreshListener(this::syncRecordingsWithFolder);
 
         binding.btnToolbarSearch.setOnClickListener(v ->
                 startActivity(new Intent(this, ContactSearchActivity.class)));
@@ -614,7 +612,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
             }
         });
         binding.panelRecordings.recyclerRecordings.setAdapter(adapter);
-        seedRecordingsFromCache();
     }
 
     private void showInAppPlayer(RecordingItem item) {
@@ -940,6 +937,18 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        RecordingStore.setListener(recordingsListener);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        RecordingStore.setListener(null);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
     }
@@ -962,100 +971,47 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         CallStateReceiver.setListener(null);
     }
 
-    private static final int FIRST_PAGE = 10;
-    private final java.util.concurrent.atomic.AtomicInteger recordingsLoadId =
-            new java.util.concurrent.atomic.AtomicInteger();
-
-    private File recordingsCacheFile() {
-        return new File(getCacheDir(), "recordings.tsv");
-    }
-
-    /** Shows the previous scan immediately, before the first fresh one finishes. */
-    private void seedRecordingsFromCache() {
-        List<RecordingItem> cached = RecordingCache.read(recordingsCacheFile());
-        if (!cached.isEmpty()) {
-            allRecordings.addAll(cached);
-            applyDateFilter();
-        }
-    }
+    private final RecordingStore.Listener recordingsListener =
+            () -> runOnUiThread(this::showStoredRecordings);
 
     /**
-     * Scans in the background and never blanks the list: the old items stay on screen, the ten
-     * newest are swapped in as soon as they are ready, then the rest follow.
+     * Shows the recordings from the local database. No folder scan happens here: new recordings
+     * are written to the database when they are saved, and the folder is only reconciled once
+     * per save folder or on pull to refresh.
      */
     private void loadRecordings() {
         if (binding == null) return;
 
         saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
         String folder = saveFolder;
-        int loadId = recordingsLoadId.incrementAndGet();
-
         ioExecutor.execute(() -> {
-            List<String[]> rows = listRecordingRows(folder);
-            List<RecordingItem> newest = toItems(rows.subList(0, Math.min(FIRST_PAGE, rows.size())));
-            boolean everythingFits = rows.size() <= FIRST_PAGE;
-            runOnUiThread(() -> {
-                if (loadId != recordingsLoadId.get() || isFinishing() || isDestroyed()
-                        || binding == null) return;
-                binding.panelRecordings.refreshRecordings.setRefreshing(false);
-                if (everythingFits || allRecordings.isEmpty()) {
-                    showRecordings(newest, everythingFits);
-                }
-            });
-            if (everythingFits) {
-                RecordingCache.write(recordingsCacheFile(), newest);
-                return;
+            if (!RecordingSync.isSynced(this, folder)) {
+                RecordingSync.sync(this, folder);
             }
-
-            List<RecordingItem> all = new ArrayList<>(newest);
-            all.addAll(toItems(rows.subList(FIRST_PAGE, rows.size())));
-            RecordingCache.write(recordingsCacheFile(), all);
-            runOnUiThread(() -> {
-                if (loadId != recordingsLoadId.get() || isFinishing() || isDestroyed()
-                        || binding == null) return;
-                showRecordings(all, true);
-            });
+            showStoredRecordings();
         });
     }
 
-    private void showRecordings(List<RecordingItem> items, boolean complete) {
-        allRecordings.clear();
-        allRecordings.addAll(items);
-        applyDateFilter();
-        if (complete) refreshHeatmap();
+    /** Pull to refresh: reconcile with the folder, picking up files added or removed outside. */
+    private void syncRecordingsWithFolder() {
+        saveFolder = prefs.getString("save_folder", "/sdcard/CallRecordings");
+        String folder = saveFolder;
+        ioExecutor.execute(() -> {
+            RecordingSync.sync(this, folder);
+            showStoredRecordings();
+        });
     }
 
-    /** Raw rows {path, size, modifiedSeconds}, newest first. Cheap: no name lookups. */
-    private List<String[]> listRecordingRows(String folder) {
-        List<String[]> rows = new ArrayList<>();
-        for (String raw : ShellManager.listFiles(folder)) {
-            String[] parts = raw.split("\\|");
-            if (parts.length >= 3) rows.add(parts);
-        }
-        Collections.sort(rows, (a, b) -> Long.compare(parseLong(b[2]), parseLong(a[2])));
-        return rows;
-    }
-
-    private static long parseLong(String value) {
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    private List<RecordingItem> toItems(List<String[]> rows) {
-        List<RecordingItem> items = new ArrayList<>(rows.size());
-        for (String[] parts : rows) {
-            File file = new File(parts[0]);
-            long modifiedSec = parseLong(parts[2]);
-            long durationSec = parseLong(parts[1]) / 32000;
-            items.add(new RecordingItem(file, resolveCallerLabel(file.getName()),
-                    resolveDateLabel(file.getName(), modifiedSec),
-                    String.format(Locale.US, "%02d:%02d", durationSec / 60, durationSec % 60),
-                    modifiedSec * 1000));
-        }
-        return items;
+    private void showStoredRecordings() {
+        List<RecordingItem> stored = RecordingStore.get(this).all();
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || binding == null) return;
+            binding.panelRecordings.refreshRecordings.setRefreshing(false);
+            allRecordings.clear();
+            allRecordings.addAll(stored);
+            applyDateFilter();
+            refreshHeatmap();
+        });
     }
 
     private void setupDateFilter() {
@@ -1106,61 +1062,6 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
         return day.format(new Date(rangeFrom)) + " – " + day.format(new Date(rangeTo));
     }
 
-    private static final Pattern FILE_DATE_PATTERN =
-            Pattern.compile("\\d{2}-\\d{2}-\\d{4}_\\d{2}-\\d{2}-\\d{2}");
-    private static final Pattern PHONE_PATTERN = Pattern.compile("\\+?\\d[\\d -]{4,}\\d");
-
-    private static final java.util.Map<String, String> contactNameCache =
-            new java.util.concurrent.ConcurrentHashMap<>();
-
-    private String resolveCallerLabel(String fileName) {
-        String remainder = stripKnownTags(fileName);
-        if (remainder.isEmpty()) return "Unknown Caller";
-
-        Matcher phone = PHONE_PATTERN.matcher(remainder);
-        if (!phone.find()) return remainder;
-
-        String number = phone.group().replaceAll("[ -]", "");
-        String rest = (remainder.substring(0, phone.start()) + " " + remainder.substring(phone.end()))
-                .replaceAll("\\s+", " ").trim();
-        if (!rest.isEmpty()) return rest;
-
-        String cached = contactNameCache.get(number);
-        if (cached == null) {
-            cached = ContactResolver.getContactName(this, number);
-            contactNameCache.put(number, cached);
-        }
-        return cached;
-    }
-
-    private String resolveDateLabel(String fileName, long modifiedSec) {
-        Matcher matcher = FILE_DATE_PATTERN.matcher(fileName);
-        if (matcher.find()) {
-            try {
-                Date parsed = new SimpleDateFormat("dd-MM-yyyy_HH-mm-ss", Locale.US).parse(matcher.group());
-                if (parsed != null) return DISPLAY_DATE_FORMAT.format(parsed);
-            } catch (Exception ignored) {}
-        }
-        if (modifiedSec > 0) {
-            return DISPLAY_DATE_FORMAT.format(new Date(modifiedSec * 1000));
-        }
-        return "";
-    }
-
-    private static final SimpleDateFormat DISPLAY_DATE_FORMAT =
-            new SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US);
-
-    private String stripKnownTags(String fileName) {
-        String base = fileName.endsWith(".wav")
-                ? fileName.substring(0, fileName.length() - 4)
-                : fileName;
-        return FILE_DATE_PATTERN.matcher(base).replaceAll(" ")
-                .replaceAll("(?i)(incoming|outgoing)", " ")
-                .replace('_', ' ')
-                .replaceAll("\\s+", " ")
-                .trim();
-    }
-
     private interface CacheReadyAction {
         void onReady(File cacheFile);
     }
@@ -1193,8 +1094,8 @@ public class MainActivity extends AppCompatActivity implements CallStateReceiver
                 .setPositiveButton("Delete", (dialog, which) -> {
                     boolean deleted = ShellManager.deleteFile(item.getFile().getAbsolutePath());
                     if (deleted) {
+                        RecordingStore.get(this).delete(item.getFile().getAbsolutePath());
                         Toasts.show(this, "Recording deleted");
-                        loadRecordings();
                     } else {
                         Toasts.show(this, "Failed to delete file");
                     }
